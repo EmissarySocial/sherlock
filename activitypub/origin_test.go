@@ -166,8 +166,8 @@ func TestTrusted_OpenRedirectCannotVouch(t *testing.T) {
 	requireForbidden(t, err)
 }
 
-// TestTrusted_UnusableIDs confirms that an id which is not a string, not a URL, or not what
-// Document.ID reports, is rejected even when it names the serving host.
+// TestTrusted_UnusableIDs confirms that an id which is not a string, not a URL, or changed by
+// the HTML sanitizer, is rejected even when it names the serving host.
 func TestTrusted_UnusableIDs(t *testing.T) {
 
 	server := newOriginServer(t)

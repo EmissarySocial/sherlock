@@ -161,7 +161,7 @@ func finalURL(txn *remote.Transaction, requested string) string {
 }
 
 // documentID returns the id a document claims for itself, or an error when that id is not a string,
-// not a valid URL, or not what streams.Document.ID reports for the same document.
+// not a valid URL, or changed by the HTML sanitizer.
 func documentID(body map[string]any) (string, error) {
 
 	const location = "activitypub.documentID"
@@ -193,10 +193,10 @@ func documentID(body map[string]any) (string, error) {
 		return "", derp.BadRequest(location, "Document id must be a valid URL", id)
 	}
 
-	// RULE: Document.ID sanitizes the id as HTML, and callers store what it returns, so the id
-	// checked here must be the id they will see
-	if reported := streams.NewDocument(body).ID(); reported != id {
-		return "", derp.BadRequest(location, "Document id must survive sanitizing unchanged", id, reported)
+	// RULE: An id carries no markup. Document.ID returns the id as written, so the sanitizer
+	// runs here: an id that it would change is refused
+	if sanitized := streams.NewDocument(id).String(); sanitized != id {
+		return "", derp.BadRequest(location, "Document id must survive sanitizing unchanged", id, sanitized)
 	}
 
 	return id, nil

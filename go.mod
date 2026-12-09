@@ -3,22 +3,23 @@ module github.com/benpate/sherlock
 go 1.27.4
 
 require (
-	github.com/benpate/derp v0.50.0
-	github.com/benpate/digit v0.17.0
-	github.com/benpate/hannibal v0.48.0
-	github.com/benpate/oembed v0.5.0
-	github.com/benpate/remote v0.30.0
-	github.com/benpate/rosetta v0.50.0
-	github.com/benpate/uri v0.10.0
+	github.com/benpate/derp v0.51.0
+	github.com/benpate/digit v0.18.0
+	github.com/benpate/hannibal v0.50.0
+	github.com/benpate/oembed v0.6.0
+	github.com/benpate/remote v0.33.0
+	github.com/benpate/rosetta v0.53.0
+	github.com/benpate/uri v0.11.0
 	github.com/rs/zerolog v1.35.1
 	github.com/stretchr/testify v1.12.1
-	golang.org/x/net v0.63.0
+	golang.org/x/net v0.64.0
 )
 
 require (
 	github.com/aymerick/douceur v0.2.0 // indirect
 	github.com/benpate/exp v0.12.0 // indirect
-	github.com/benpate/re v0.7.0 // indirect
+	github.com/benpate/re v0.8.0 // indirect
+	github.com/benpate/redact v0.1.0 // indirect
 	github.com/gorilla/css v1.0.1 // indirect
 	github.com/mattn/go-colorable v0.1.16 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect

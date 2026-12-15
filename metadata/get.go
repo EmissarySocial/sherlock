@@ -90,6 +90,10 @@ func extract(ctx context.Context, config config, doc *document) Preview {
 		result.Provider.IconURL = htmlPartial.Provider.Object().IconURL
 	}
 
+	// Feeds and hubs are lists read from the page alone, so no source competes for them
+	result.Feeds = discoverFeeds(doc)
+	result.Hubs = discoverHubs(doc)
+
 	// Blank-but-valid floor (§4.2): identity and Kind are always set.
 	if result.URL == "" {
 		result.URL = doc.FinalURL

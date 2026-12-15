@@ -29,6 +29,8 @@ One field breaks the global order on purpose: the canonical URL prefers `rel=can
 
 The oEmbed endpoint is the only extra network hop, and it is gated: called only when a registry match or player tags suggest an embed, or when a field oEmbed can carry (title, thumbnail, provider, author) is still empty. In practice the second half of that gate is generous — the author field is empty on most pages, since `og:author` is non-standard and a bare `article:author` URL fails the author floor — so a page that advertises an endpoint usually gets called.
 
+`Preview.Feeds` and `Preview.Hubs` report what the page advertises and follow nothing: every `<link rel="alternate">` with a feed type, in document order, and every WebSub hub from `<link rel="hub">` or the HTTP `Link` header. The caller chooses which feed to load. Both use `findAlternateLinks`, the same walk that finds the ActivityStreams alternate, so the two cannot drift apart.
+
 ## Options
 
 | Option | Default | Purpose |

@@ -24,5 +24,8 @@ type Preview struct {
 	ModifiedAt    *time.Time
 	CreatorHandle string // FEP-2345 fediverse:creator, e.g. "@user@example.social"
 
+	Feeds []FeedLink // every syndication feed the page advertises, in document order
+	Hubs  []string   // WebSub hubs named by the page or by its Link header
+
 	FetchedAt time.Time // bookkeeping — cache TTL only, never rendered
 }

@@ -70,28 +70,62 @@ func discoverAlternate(ctx context.Context, config config, doc *document) partia
 // ActivityStreams MIME type, resolved against the base URL.
 func findAlternateLink(root *html.Node, base string) string {
 
-	result := ""
+	links := findAlternateLinks(root, base, isActivityStream)
+
+	if len(links) == 0 {
+		return ""
+	}
+
+	return links[0].URL
+}
+
+// findAlternateLinks returns every <link rel="alternate"> whose type the match function
+// accepts, in document order, resolved against the base URL.
+func findAlternateLinks(root *html.Node, base string, match func(mediaType string) bool) []FeedLink {
+
+	result := make([]FeedLink, 0)
 
 	walkHTML(root, func(node *html.Node) {
-
-		if result != "" {
-			return
-		}
 
 		if node.Data != "link" {
 			return
 		}
 
-		if !strings.EqualFold(attributeValue(node, "rel"), "alternate") {
+		if !hasRelation(attributeValue(node, "rel"), "alternate") {
 			return
 		}
 
-		if !isActivityStream(attributeValue(node, "type")) {
+		mediaType := attributeValue(node, "type")
+
+		if !match(mediaType) {
 			return
 		}
 
-		result = normalizeURL(attributeValue(node, "href"), base)
+		// A link that cannot be resolved names nothing
+		linkURL := normalizeURL(attributeValue(node, "href"), base)
+
+		if linkURL == "" {
+			return
+		}
+
+		result = append(result, FeedLink{
+			URL:       linkURL,
+			MediaType: strings.ToLower(strings.TrimSpace(mediaType)),
+			Title:     decodeOnce(attributeValue(node, "title")),
+		})
 	})
 
 	return result
+}
+
+// hasRelation returns TRUE if a rel attribute, which is a list of words, includes the relation.
+func hasRelation(rel string, relation string) bool {
+
+	for _, word := range strings.Fields(rel) {
+		if strings.EqualFold(word, relation) {
+			return true
+		}
+	}
+
+	return false
 }

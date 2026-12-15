@@ -26,3 +26,10 @@ const contentTypeHeader = "Content-Type"
 // contentTypeActivityPub is the media type requested when fetching an AS2
 // alternate document.
 const contentTypeActivityPub = "application/activity+json"
+
+// Media types of the syndication feeds that discoverFeeds reports.
+const (
+	contentTypeRSS      = "application/rss+xml"
+	contentTypeAtom     = "application/atom+xml"
+	contentTypeJSONFeed = "application/feed+json"
+)

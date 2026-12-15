@@ -5,6 +5,7 @@ package activitypub
 import (
 	"github.com/benpate/derp"
 	"github.com/benpate/hannibal/streams"
+	"github.com/benpate/hannibal/vocab"
 	"github.com/benpate/uri"
 )
 
@@ -20,6 +21,7 @@ type Client struct {
 	userAgent       string
 	allowPrivateIPs bool
 	maxResponseSize int64
+	fallback        FallbackFunc
 }
 
 // New returns a fully initialized Client
@@ -51,7 +53,7 @@ func (client *Client) Load(id string, options ...any) (streams.Document, error) 
 	}
 
 	// Send the transaction to the Interwebs.
-	response, err := client.fetch(id, options)
+	response, err := client.fetch(id, vocab.ContentTypeActivityPub, options)
 
 	// RULE: An ActivityPub document is returned only when the host that served it may speak for
 	// its id.  A rejected document never falls through to the inner client.
@@ -59,7 +61,18 @@ func (client *Client) Load(id string, options ...any) (streams.Document, error) 
 		return client.trustedDocument(id, response, options)
 	}
 
+	// A successful response in another format may still be a document the fallback can read
+	if document, ok := client.fallbackDocument(id, response, err, options); ok {
+		return document, nil
+	}
+
 	// FALLTHROUGH means FAILURE...
+
+	// RULE: A response that arrived, and that nothing here can read, is still a failure. Reading
+	// the body as bytes means the request itself no longer reports it.
+	if err == nil {
+		err = notActivityPub(response)
+	}
 
 	// If we have an inner client, then try to forward the request to it instead.
 	if client.innerClient != nil {

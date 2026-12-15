@@ -36,6 +36,8 @@ The ActivityStreams half of Sherlock is a stack of client middlewares. Most just
 
 - [activitypub](activitypub/) — loads ActivityPub documents directly from their canonical URLs. This is the bottom of the stack, and the only layer that fetches.
 
+- [feed](feed/README.md) — reads RSS, Atom, and JSON Feed, and maps a feed onto an actor whose outbox contains its items. Passed to `activitypub.WithFallback`, it makes a feed URL load like any other actor.
+
 - [webfinger](webfinger/README.md) — recognizes `@user@host` handles and resolves them to a canonical ActivityPub URL for the rest of the stack to load. The rewriters below all hand off to it.
 
 - [bridgyfed](bridgyfed/README.md) — rewrites a Bluesky-looking handle (`alice.bsky.social`) into a WebFinger handle on [Bridgy Fed](https://fed.brid.gy), so Bluesky accounts resolve as ActivityPub actors.

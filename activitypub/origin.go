@@ -1,7 +1,9 @@
 package activitypub
 
 import (
+	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/benpate/derp"
 	"github.com/benpate/hannibal"
@@ -22,16 +24,22 @@ import (
 
 // fetchResponse is what a single ActivityPub GET returned.
 type fetchResponse struct {
-	body          map[string]any // The decoded response body
+	raw           []byte         // The response body as it was read
+	body          map[string]any // The decoded response body, when the response is ActivityPub
 	header        http.Header    // The response headers
 	finalURL      string         // The URL that answered, after any redirects
+	httpResponse  *http.Response // The response itself, with its body already read. Nil when none arrived.
 	isActivityPub bool           // TRUE if the response declared an ActivityPub content type
 }
 
-// fetch sends one GET for an ActivityPub document, signed when a KeyPairFunc is configured.
-func (client *Client) fetch(url string, options []any) (fetchResponse, error) {
+// fetch sends one GET that prefers the given content type, signed when a KeyPairFunc is configured.
+func (client *Client) fetch(url string, accept string, options []any) (fetchResponse, error) {
 
-	body := make(map[string]any)
+	const location = "activitypub.Client.fetch"
+
+	// The body is read as bytes, so that a response in any format can reach the fallback.
+	// Letting remote choose a decoder from the Content-Type fails on everything but JSON.
+	raw := []byte{}
 
 	// The spread is important: `remote.Options(options)` compiles, passes the whole
 	// slice as one `any`, matches no Option, and silently drops every caller option.
@@ -47,26 +55,73 @@ func (client *Client) fetch(url string, options []any) (fetchResponse, error) {
 	// Options run when the request is sent, after MaxResponseSize, so a caller can still
 	// raise the cap for a document it knows to be larger
 	txn := remote.Get(url).
-		Accept(vocab.ContentTypeActivityPub).
+		Accept(accept).
 		UserAgent(client.userAgent).
 		AllowPrivateIPs(client.allowPrivateIPs).
 		MaxResponseSize(client.responseSizeLimit()).
 		With(remoteOptions...).
-		Result(&body)
+		Result(&raw)
 
 	// NOTE: The response is described even when the request failed, so that a caller can pass its
 	// headers on.  It must be read after Send, never before.
-	err := txn.Send()
-
-	header := txn.ResponseHeader()
-	response := fetchResponse{
-		body:          body,
-		header:        header,
-		finalURL:      finalURL(txn, url),
-		isActivityPub: hannibal.IsActivityPubContentType(header.Get("Content-Type")),
+	if err := txn.Send(); err != nil {
+		return newFetchResponse(txn, url, raw), err
 	}
 
-	return response, err
+	response := newFetchResponse(txn, url, raw)
+
+	// Decode the body only when the response says that it is ActivityPub
+	if response.isActivityPub {
+		if err := json.Unmarshal(raw, &response.body); err != nil {
+			return response, derp.Wrap(err, location, "Decoding ActivityPub document", url)
+		}
+	}
+
+	return response, nil
+}
+
+// newFetchResponse describes the answer to a transaction that has been sent.
+func newFetchResponse(txn *remote.Transaction, url string, raw []byte) fetchResponse {
+
+	header := txn.ResponseHeader()
+
+	return fetchResponse{
+		raw:           raw,
+		body:          make(map[string]any),
+		header:        header,
+		finalURL:      finalURL(txn, url),
+		httpResponse:  txn.Response(),
+		isActivityPub: hannibal.IsActivityPubContentType(header.Get("Content-Type")),
+	}
+}
+
+// notActivityPub reports a response that arrived intact, and is neither ActivityPub nor
+// anything the fallback can read. It is the 502 that remote.IsUndecodableResponse recognizes.
+func notActivityPub(response fetchResponse) error {
+
+	const location = "activitypub.notActivityPub"
+
+	// Name what arrived, so the explanation says more than the status line
+	answered := "with no Content-Type"
+
+	if contentType := response.header.Get("Content-Type"); contentType != "" {
+		// RULE: The server writes this header, so it is cut short and stripped of broken characters
+		answered = strings.ToValidUTF8(contentType[:min(len(contentType), contentTypeMaxLength)], "")
+	}
+
+	// RULE: The response may be missing, and its request with it
+	var request *http.Request
+
+	if response.httpResponse != nil {
+		request = response.httpResponse.Request
+	}
+
+	httpError := derp.NewHTTPError(request, response.httpResponse)
+	httpError.Message = "Server answered " + answered + ", which is not an ActivityPub document"
+
+	// RULE: Report 502 (Bad Gateway). The server sent something unusable, and callers tell that
+	// apart from a refusal and from a fault of their own.
+	return derp.Wrap(httpError, location, httpError.Message, derp.WithBadGateway())
 }
 
 // trustedDocument returns a fetched document only when the host that served it may speak for its
@@ -95,7 +150,7 @@ func (client *Client) trustedDocument(url string, response fetchResponse, option
 	}
 
 	// Otherwise only the id's own host may vouch for it. Try the original host once
-	confirmation, err := client.fetch(claimedID, options)
+	confirmation, err := client.fetch(claimedID, vocab.ContentTypeActivityPub, options)
 
 	if err != nil {
 		return client.rejected(response), derp.Wrap(err, location, "Confirming document id with its own host", url, claimedID, derp.WithForbidden())

@@ -49,3 +49,11 @@ func WithMaxResponseSize(bytes int64) ClientOption {
 		client.maxResponseSize = bytes
 	}
 }
+
+// WithFallback is an Option that offers each successful response that is not ActivityPub to
+// a FallbackFunc, which may answer with a document built from the bytes already read.
+func WithFallback(fallback FallbackFunc) ClientOption {
+	return func(client *Client) {
+		client.fallback = fallback
+	}
+}

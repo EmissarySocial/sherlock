@@ -8,7 +8,11 @@ A [Sherlock](../README.md) client middleware that loads ActivityPub/ActivityStre
 
 - **A host may speak only for its own ids.** A document whose `id` is on another host than the URL that finally served it is replaced by the copy that id's own host serves, fetched once, or rejected with `Forbidden`. A rejection never falls through to the inner client. See the repository's AGENTS.md.
 
-- **A non-ActivityPub response is treated as a miss, not an error.** After a successful fetch, it checks the `Content-Type` via `hannibal.IsActivityPubContentType`; if it isn't ActivityPub, it falls through to the inner client rather than returning the HTML. This is what lets a plain web page be retried by the HTML-scraping path.
+- **A non-ActivityPub response is treated as a miss, not an error.** After a successful fetch, it checks the `Content-Type` via `hannibal.IsActivityPubContentType`; if it isn't ActivityPub, it offers the bytes to the fallback, and then falls through to the inner client.
+
+- **`WithFallback` reads a successful response in another format.** The `FallbackFunc` gets the bytes, headers, and final URL already read, so a [feed](../feed/README.md) loads with one request. Only a 2xx answer is offered. A 406 is retried once with `Accept: */*`.
+
+- **A fallback document's claim of another id is confirmed by that URL.** When the body claims an id other than the URL that answered, that URL is fetched once and its own copy is kept, if it claims the same id. An unconfirmed claim is ignored and the document keeps the URL that answered. Unlike the ActivityPub rule, a claim on the same host is confirmed too, because one host often serves many people's feeds.
 
 - **`Delete`/`Save`/`SetRootClient` are inner-client pass-throughs, and `Delete`/`Save` are nil-safe.** With no inner client they are silent no-ops; `SetRootClient` only records the root when an inner client exists. Don't "simplify" these into unconditional dereferences — the nil guard is important for a top-of-stack client.
 

@@ -1,0 +1,284 @@
+package feed
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/benpate/derp"
+	"github.com/stretchr/testify/require"
+)
+
+// fixture reads one file from testdata.
+func fixture(t testing.TB, name string) []byte {
+	t.Helper()
+	body, err := os.ReadFile(filepath.Join("testdata", name)) // #nosec G304 -- test fixture, fixed directory
+	require.NoError(t, err)
+	return body
+}
+
+// mustParse parses one fixture, failing the test on an error.
+func mustParse(t *testing.T, name string, baseURL string) Feed {
+	t.Helper()
+	result, err := Parse(fixture(t, name), baseURL)
+	require.NoError(t, err, "parsing %s", name)
+	return result
+}
+
+func TestParse_RSS2(t *testing.T) {
+
+	feed := mustParse(t, "rss2.xml", "https://blog.example/feed.xml")
+
+	require.Equal(t, FormatRSS, feed.Format)
+	require.Equal(t, "Example & Co. Blog", feed.Title)
+	require.Equal(t, "Notes from Example", feed.Description, "markup is removed from text values")
+	require.Equal(t, "https://blog.example/", feed.HomeURL)
+	require.Equal(t, "https://blog.example/feed.xml", feed.SelfURL)
+	require.Equal(t, "https://blog.example/images/logo.png", feed.IconURL, "a relative image resolves against the base")
+	require.Equal(t, "en-us", feed.Language)
+	require.Equal(t, []string{"https://hub.example/"}, feed.Hubs, "atom:link rel=hub is read from an RSS body")
+	require.Equal(t, 90*time.Minute, feed.TTL)
+	require.Equal(t, time.Date(2026, 11, 2, 10, 0, 0, 0, time.UTC), feed.Updated)
+	require.Len(t, feed.Items, 4)
+
+	first := feed.Items[0]
+	require.Equal(t, "tag:blog.example,2026:first", first.GUID)
+	require.Equal(t, "https://blog.example/posts/first", first.URL, "a relative item link resolves")
+	require.Equal(t, "First post", first.Title)
+	require.Equal(t, "A short summary.", first.Summary)
+	require.Equal(t, time.Date(2026, 11, 1, 8, 30, 0, 0, time.UTC), first.Published)
+	require.Equal(t, []Author{{Name: "Jane Doe"}}, first.Authors, "the email address is left behind")
+	require.Equal(t, []string{"World News", "go"}, first.Categories)
+	require.Contains(t, first.ContentHTML, `href="https://blog.example/about"`, "relative links in content resolve")
+	require.Contains(t, first.ContentHTML, `src="https://blog.example/pic.png"`)
+	require.NotContains(t, first.ContentHTML, "script", "content is sanitized")
+	require.NotContains(t, first.ContentHTML, "alert")
+}
+
+func TestParse_UndatedItemStaysUndated(t *testing.T) {
+
+	feed := mustParse(t, "rss2.xml", "https://blog.example/feed.xml")
+	undated := feed.Items[1]
+
+	require.True(t, undated.Published.IsZero(), "a missing date is not invented")
+	require.True(t, undated.Updated.IsZero())
+	require.Equal(t, "Markup in the description", undated.Summary)
+	require.Equal(t, "<p>Markup in the description</p>", undated.ContentHTML, "a marked-up description is also the content")
+}
+
+func TestParse_MalformedLinkDropsOnlyTheLink(t *testing.T) {
+
+	feed := mustParse(t, "rss2.xml", "https://blog.example/feed.xml")
+	bad := feed.Items[2]
+
+	require.Equal(t, "Bad link", bad.Title)
+	require.Empty(t, bad.URL, "the malformed link is dropped")
+	require.Equal(t, "bad-link-guid", bad.GUID, "and the item survives")
+}
+
+func TestParse_RSS091(t *testing.T) {
+
+	feed := mustParse(t, "rss091.xml", "https://old.example/rss")
+
+	require.Equal(t, FormatRSS, feed.Format)
+	require.Equal(t, "Old News", feed.Title)
+	require.Empty(t, feed.SelfURL, "a feed that names no self link claims nothing")
+	require.Empty(t, feed.Hubs)
+	require.Zero(t, feed.TTL)
+	require.Len(t, feed.Items, 1)
+	require.Equal(t, "https://old.example/1", feed.Items[0].URL)
+}
+
+func TestParse_RSS10(t *testing.T) {
+
+	feed := mustParse(t, "rss10.xml", "https://rdf.example/feed.rdf")
+
+	require.Equal(t, FormatRSS, feed.Format)
+	require.Equal(t, "RDF Site", feed.Title)
+	require.Equal(t, 30*time.Minute, feed.TTL, "hourly, twice per period")
+	require.Len(t, feed.Items, 1)
+	require.Equal(t, "RDF item", feed.Items[0].Title)
+	require.Equal(t, time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC), feed.Items[0].Published)
+}
+
+func TestParse_AtomWithMediaRSS(t *testing.T) {
+
+	feed := mustParse(t, "atom.xml", "https://video.example/feeds/videos.xml?channel_id=abc")
+
+	require.Equal(t, FormatAtom, feed.Format)
+	require.Equal(t, "Video Channel", feed.Title)
+	require.Equal(t, "https://video.example/feeds/videos.xml?channel_id=abc", feed.SelfURL)
+	require.Equal(t, "https://video.example/channel/abc", feed.HomeURL)
+	require.Equal(t, []string{"https://pubsubhubbub.example/subscribe"}, feed.Hubs)
+	require.Equal(t, []Author{{Name: "Channel Owner", URL: "https://video.example/channel/abc"}}, feed.Authors)
+	require.Len(t, feed.Items, 1)
+
+	item := feed.Items[0]
+	require.Equal(t, "yt:video:xyz", item.GUID)
+	require.Equal(t, "https://video.example/watch?v=xyz", item.URL)
+	require.Equal(t, []Enclosure{{URL: "https://video.example/v/xyz.mp4", MediaType: "video/mp4", Length: 1024}}, item.Enclosures)
+	require.Equal(t, "https://img.example/xyz/hq.jpg", item.ImageURL)
+	require.Equal(t, 125*time.Second, item.Duration)
+	require.Equal(t, time.Date(2026, 11, 2, 18, 0, 0, 0, time.UTC), item.Published)
+	require.Equal(t, time.Date(2026, 11, 3, 9, 0, 0, 0, time.UTC), item.Updated)
+}
+
+func TestParse_Atom03(t *testing.T) {
+
+	feed := mustParse(t, "atom03.xml", "https://atom03.example/atom.xml")
+
+	require.Equal(t, FormatAtom, feed.Format)
+	require.Equal(t, "Atom 0.3", feed.Title)
+	require.Len(t, feed.Items, 1)
+	require.Equal(t, "tag:atom03.example,2026:1", feed.Items[0].GUID)
+	require.Equal(t, "https://atom03.example/1", feed.Items[0].URL)
+}
+
+func TestParse_JSONFeed11(t *testing.T) {
+
+	feed := mustParse(t, "jsonfeed11.json", "https://json.example/feed.json")
+
+	require.Equal(t, FormatJSON, feed.Format)
+	require.Equal(t, "JSON Blog", feed.Title)
+	require.Equal(t, "https://json.example/", feed.HomeURL)
+	require.Equal(t, "https://json.example/feed.json", feed.SelfURL)
+	require.Equal(t, "https://json.example/icon.png", feed.IconURL)
+	require.Equal(t, []string{"https://websub.example/hub"}, feed.Hubs, "only WebSub hubs are kept")
+	require.Equal(t, []Author{{Name: "Sam Json", URL: "https://json.example/sam"}}, feed.Authors)
+	require.Len(t, feed.Items, 1)
+
+	item := feed.Items[0]
+	require.Equal(t, "https://json.example/posts/1", item.GUID)
+	require.Equal(t, "JSON post", item.Title)
+	require.Equal(t, "JSON summary", item.Summary)
+	require.Equal(t, "<p>JSON <em>content</em></p>", item.ContentHTML)
+	require.Equal(t, []string{"json", "feeds"}, item.Categories)
+	require.Equal(t, "https://json.example/1.jpg", item.ImageURL)
+	require.Equal(t, []Enclosure{{URL: "https://json.example/1.mp3", MediaType: "audio/mpeg", Length: 2048}}, item.Enclosures)
+}
+
+func TestParse_JSONFeed10(t *testing.T) {
+
+	feed := mustParse(t, "jsonfeed10.json", "https://json10.example/feed.json")
+
+	require.Equal(t, FormatJSON, feed.Format)
+	require.Equal(t, "JSON Feed 1.0", feed.Title)
+	require.Empty(t, feed.Hubs)
+	require.Len(t, feed.Items, 1)
+	require.Equal(t, "1", feed.Items[0].GUID)
+}
+
+func TestParse_Podcast(t *testing.T) {
+
+	feed := mustParse(t, "podcast.xml", "https://pod.example/feed")
+
+	require.Equal(t, "The Example Podcast", feed.Title)
+	require.Equal(t, "https://pod.example/cover.jpg", feed.IconURL)
+	require.Len(t, feed.Items, 1)
+
+	episode := feed.Items[0]
+	require.Equal(t, "ep-1", episode.GUID)
+	require.Empty(t, episode.URL, "an episode with no link has none")
+	require.Equal(t, []Enclosure{{URL: "https://cdn.pod.example/ep1.mp3", MediaType: "audio/mpeg", Length: 12345678}}, episode.Enclosures)
+	require.Equal(t, time.Hour+2*time.Minute+3*time.Second, episode.Duration)
+	require.Equal(t, "https://pod.example/ep1.jpg", episode.ImageURL)
+}
+
+func TestParse_Encodings(t *testing.T) {
+
+	latin := mustParse(t, "latin1.xml", "https://latin.example/feed")
+	require.Equal(t, "Café Latin", latin.Title, "ISO-8859-1 is transcoded")
+	require.Equal(t, "Crème", latin.Items[0].Title)
+
+	bom := mustParse(t, "utf8bom.xml", "https://bom.example/feed")
+	require.Equal(t, "BOM Feed", bom.Title, "a UTF-8 byte order mark is skipped")
+
+	wide := mustParse(t, "utf16.xml", "https://wide.example/feed")
+	require.Equal(t, "Wide Feed", wide.Title, "UTF-16 is transcoded")
+}
+
+func TestParse_NotAFeed(t *testing.T) {
+
+	check := func(name string, body []byte, kind string) {
+		t.Helper()
+		result, err := Parse(body, "https://example.com/")
+		require.Error(t, err, name)
+		require.True(t, IsNotAFeed(err), name)
+		require.Contains(t, derp.Details(err), kind, name)
+		require.Empty(t, result.Items, name)
+	}
+
+	check("html", fixture(t, "page.html"), bodyKindHTML)
+	check("json object", []byte(`{"type":"Person","id":"https://example.com/a"}`), bodyKindJSON)
+	check("json feed without a version", []byte(`{"title":"x","items":[]}`), bodyKindJSON)
+	check("json array", []byte(`[1,2,3]`), bodyKindJSON)
+	check("empty", []byte{}, bodyKindUnknown)
+	check("nil", nil, bodyKindUnknown)
+	check("whitespace", []byte("  \n\t "), bodyKindUnknown)
+	check("plain text", []byte("hello world"), bodyKindUnknown)
+	check("truncated xml", []byte(`<?xml version="1.0"?><rss version="2.0"><channel><title>x`), bodyKindUnknown)
+	check("invalid utf-8", []byte{0xff, 0xfe, 0xfd, 0x00, 0x01}, bodyKindUnknown)
+}
+
+func TestIsNotAFeed_OtherErrors(t *testing.T) {
+	require.False(t, IsNotAFeed(nil))
+	require.False(t, IsNotAFeed(derp.NotFound("here", "not found")))
+	require.False(t, IsNotAFeed(derp.BadRequest("here", "bad request")))
+}
+
+func TestParse_ResultSharesNothingAcrossCalls(t *testing.T) {
+
+	body := fixture(t, "rss2.xml")
+
+	first, err := Parse(body, "https://blog.example/feed.xml")
+	require.NoError(t, err)
+
+	second, err := Parse(body, "https://blog.example/feed.xml")
+	require.NoError(t, err)
+
+	// Writing into one result must not reach the other
+	first.Items[0].Categories[0] = "changed"
+	first.Hubs[0] = "changed"
+
+	require.Equal(t, "World News", second.Items[0].Categories[0])
+	require.Equal(t, "https://hub.example/", second.Hubs[0])
+}
+
+func TestBodyKind(t *testing.T) {
+	require.Equal(t, bodyKindHTML, bodyKind([]byte("  <!DOCTYPE HTML><html>")))
+	require.Equal(t, bodyKindHTML, bodyKind([]byte("<HTML lang=en>")))
+	require.Equal(t, bodyKindJSON, bodyKind([]byte("\n{}")))
+	require.Equal(t, bodyKindUnknown, bodyKind([]byte("<rss>")))
+	require.Equal(t, bodyKindUnknown, bodyKind(nil))
+}
+
+func TestSyndicationPeriod(t *testing.T) {
+	require.Equal(t, time.Hour, syndicationPeriod("Hourly"))
+	require.Equal(t, 24*time.Hour, syndicationPeriod("daily"))
+	require.Equal(t, 7*24*time.Hour, syndicationPeriod("weekly"))
+	require.Equal(t, 30*24*time.Hour, syndicationPeriod("monthly"))
+	require.Equal(t, 365*24*time.Hour, syndicationPeriod("yearly"))
+	require.Zero(t, syndicationPeriod("fortnightly"))
+	require.Zero(t, syndicationPeriod(""))
+}
+
+func TestRSSTTL_ZeroFrequencyDoesNotDivideByZero(t *testing.T) {
+
+	body := []byte(`<rss version="2.0" xmlns:sy="http://purl.org/rss/1.0/modules/syndication/"><channel><title>t</title>` +
+		`<sy:updatePeriod>daily</sy:updatePeriod><sy:updateFrequency>0</sy:updateFrequency></channel></rss>`)
+
+	feed, err := Parse(body, "https://example.com/feed")
+	require.NoError(t, err)
+	require.Equal(t, 24*time.Hour, feed.TTL)
+}
+
+func TestRSSTTL_NegativeAndJunkAreIgnored(t *testing.T) {
+
+	for _, ttl := range []string{"-5", "0", "soon", "", "99999999999999999999"} {
+		body := []byte(`<rss version="2.0"><channel><title>t</title><ttl>` + ttl + `</ttl></channel></rss>`)
+		feed, err := Parse(body, "https://example.com/feed")
+		require.NoError(t, err)
+		require.Zero(t, feed.TTL, "ttl %q", ttl)
+	}
+}

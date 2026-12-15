@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed version="0.3" xmlns="http://purl.org/atom/ns#">
+  <title>Atom 0.3</title>
+  <link rel="alternate" type="text/html" href="https://atom03.example/"/>
+  <modified>2026-01-01T00:00:00Z</modified>
+  <entry>
+    <title>Old entry</title>
+    <link rel="alternate" type="text/html" href="https://atom03.example/1"/>
+    <id>tag:atom03.example,2026:1</id>
+    <issued>2026-01-01T00:00:00Z</issued>
+    <modified>2026-01-01T00:00:00Z</modified>
+  </entry>
+</feed>

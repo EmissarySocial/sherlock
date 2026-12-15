@@ -1,0 +1,7 @@
+{
+  "version": "https://jsonfeed.org/version/1",
+  "title": "JSON Feed 1.0",
+  "home_page_url": "https://json10.example/",
+  "author": {"name": "Old Author"},
+  "items": [{"id": "1", "content_text": "Plain text item", "url": "https://json10.example/1"}]
+}

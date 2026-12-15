@@ -1,0 +1,27 @@
+{
+  "version": "https://jsonfeed.org/version/1.1",
+  "title": "JSON Blog",
+  "home_page_url": "https://json.example/",
+  "feed_url": "https://json.example/feed.json",
+  "description": "A JSON Feed",
+  "icon": "https://json.example/icon.png",
+  "language": "en",
+  "authors": [{"name": "Sam Json", "url": "https://json.example/sam"}],
+  "hubs": [
+    {"type": "rssCloud", "url": "https://cloud.example/"},
+    {"type": "WebSub", "url": "https://websub.example/hub"}
+  ],
+  "items": [
+    {
+      "id": "https://json.example/posts/1",
+      "url": "https://json.example/posts/1",
+      "title": "JSON post",
+      "content_html": "<p>JSON <em>content</em></p>",
+      "summary": "JSON summary",
+      "date_published": "2026-11-04T07:00:00Z",
+      "tags": ["json", "feeds"],
+      "image": "https://json.example/1.jpg",
+      "attachments": [{"url": "https://json.example/1.mp3", "mime_type": "audio/mpeg", "size_in_bytes": 2048, "duration_in_seconds": 60}]
+    }
+  ]
+}

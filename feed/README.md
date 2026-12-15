@@ -1,0 +1,30 @@
+# feed
+
+Reads syndication feeds (RSS 0.9x, 1.0, and 2.0, Atom, and JSON Feed) and maps each one onto an ActivityStreams actor. It is how a feed URL loads through the [Sherlock](../README.md) middleware stack as an actor, with no option from the caller.
+
+```go
+// In the stack: a response that is not ActivityPub is offered to feed.Fallback.
+client := activitypub.New(
+    activitypub.WithFallback(feed.Fallback),
+)
+
+actor, err := client.Load("https://blog.example/feed.xml")
+
+// For a poller: one conditional GET, then the same parser.
+response, err := feed.Fetch(ctx, feed.Request{URL: url, ETag: etag})
+
+if response.Outcome == feed.OutcomeUpdated {
+    parsed, err := feed.Parse(response.Body, response.FinalURL)
+    document := feed.Actor(parsed, actorID)
+}
+```
+
+## What matters here
+
+- **The body decides the format.** `Parse` does not look at a Content-Type. A body that is not a feed returns an error that `IsNotAFeed` recognizes, with `HTML`, `JSON`, or `UNKNOWN` in its details.
+- **`Feed.SelfURL` is a claim, not an identity.** Nothing in this package uses it as an id. `Fallback` reports it, and the `activitypub` client decides whether to believe it.
+- **An item's id is minted, not read.** `Actor` writes each id as the actor's id, a `#`, and a hash of the item's GUID, link, or title and date. A feed controls only the input to the hash, so it cannot name a document on another host.
+- **A missing date stays missing.** Inventing one would re-date the item on every read.
+- **Everything read is untrusted.** Content is sanitized, links are resolved and must be `http` or `https`, an author's email address is dropped, and a panic in the third-party parser comes back as an error.
+- **The package does not import hannibal.** `Actor` returns a plain map.
+- **`Fetch` is unsigned and refuses private addresses** unless `WithAllowPrivateIPs(true)` is passed. A 304 and a 410 are outcomes, not errors.

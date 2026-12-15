@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/" xmlns:yt="http://www.youtube.com/xml/schemas/2015">
+  <title>Video Channel</title>
+  <id>yt:channel:abc</id>
+  <link rel="self" href="https://video.example/feeds/videos.xml?channel_id=abc"/>
+  <link rel="alternate" href="https://video.example/channel/abc"/>
+  <link rel="hub" href="https://pubsubhubbub.example/subscribe"/>
+  <author><name>Channel Owner</name><uri>https://video.example/channel/abc</uri></author>
+  <updated>2026-11-03T09:00:00+00:00</updated>
+  <entry>
+    <id>yt:video:xyz</id>
+    <title>A video</title>
+    <link rel="alternate" href="https://video.example/watch?v=xyz"/>
+    <published>2026-11-02T18:00:00+00:00</published>
+    <updated>2026-11-03T09:00:00+00:00</updated>
+    <media:group>
+      <media:title>A video</media:title>
+      <media:content url="https://video.example/v/xyz.mp4" type="video/mp4" duration="125" fileSize="1024"/>
+      <media:thumbnail url="https://img.example/xyz/hq.jpg" width="480" height="360"/>
+      <media:description>About the video</media:description>
+    </media:group>
+  </entry>
+</feed>

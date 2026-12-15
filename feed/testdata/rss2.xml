@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:sy="http://purl.org/rss/1.0/modules/syndication/">
+  <channel>
+    <title>Example &amp; Co. Blog</title>
+    <link>https://blog.example/</link>
+    <description>Notes from &lt;b&gt;Example&lt;/b&gt;</description>
+    <language>en-us</language>
+    <lastBuildDate>Mon, 02 Nov 2026 10:00:00 GMT</lastBuildDate>
+    <ttl>90</ttl>
+    <atom:link href="https://blog.example/feed.xml" rel="self" type="application/rss+xml"/>
+    <atom:link href="https://hub.example/" rel="hub"/>
+    <image><url>/images/logo.png</url><title>Example</title><link>https://blog.example/</link></image>
+    <item>
+      <title>First post</title>
+      <link>/posts/first</link>
+      <guid isPermaLink="false">tag:blog.example,2026:first</guid>
+      <pubDate>Sun, 01 Nov 2026 08:30:00 GMT</pubDate>
+      <author>jane@blog.example (Jane Doe)</author>
+      <category>World News</category>
+      <category>go</category>
+      <description>A short summary.</description>
+      <content:encoded><![CDATA[<p>Hello <a href="/about">about</a> <img src="pic.png"><script>alert(1)</script></p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Undated post</title>
+      <link>https://blog.example/posts/undated</link>
+      <description>&lt;p&gt;Markup in the description&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>Bad link</title>
+      <link>http://[::1</link>
+      <guid>bad-link-guid</guid>
+    </item>
+    <item>
+      <description>No title, no link, no guid, no date</description>
+    </item>
+  </channel>
+</rss>

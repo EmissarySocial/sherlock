@@ -50,6 +50,14 @@ func WithMaxResponseSize(bytes int64) ClientOption {
 	}
 }
 
+// WithFallbackResponseSize is an Option that raises the size limit, in bytes, for a 2xx response that only the
+// fallback can read, such as a large RSS feed.  Without a fallback, or at or below the usual cap, it does nothing.
+func WithFallbackResponseSize(bytes int64) ClientOption {
+	return func(client *Client) {
+		client.fallbackSize = bytes
+	}
+}
+
 // WithFallback is an Option that offers each successful response that is not ActivityPub to
 // a FallbackFunc, which may answer with a document built from the bytes already read.
 func WithFallback(fallback FallbackFunc) ClientOption {

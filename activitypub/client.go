@@ -22,6 +22,7 @@ type Client struct {
 	allowPrivateIPs bool
 	maxResponseSize int64
 	fallback        FallbackFunc
+	fallbackSize    int64 // Largest response, in bytes, read for the fallback. Below one means maxResponseSize.
 }
 
 // New returns a fully initialized Client

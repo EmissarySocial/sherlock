@@ -45,6 +45,11 @@ func (client *Client) fetch(url string, accept string, options []any) (fetchResp
 	// slice as one `any`, matches no Option, and silently drops every caller option.
 	remoteOptions := remote.Options(options...)
 
+	// The fallback's cap goes first, so that a caller's own AfterRequest still runs after it
+	if option, ok := client.fallbackSizeOption(); ok {
+		remoteOptions = append([]remote.Option{option}, remoteOptions...)
+	}
+
 	// If we have a KeyPairFunc, then add the AuthorizedFetch option to the transaction.
 	if client.keyPairFunc != nil {
 		publicKeyID, privateKey := client.keyPairFunc()
@@ -183,6 +188,48 @@ func (client *Client) responseSizeLimit() int64 {
 	}
 
 	return client.maxResponseSize
+}
+
+// fallbackSizeOption returns an option that raises the cap for a successful response that is not
+// ActivityPub, once its headers have arrived and before its body is read, or FALSE when it would not.
+func (client *Client) fallbackSizeOption() (remote.Option, bool) {
+
+	// RULE: Only the fallback reads a response in another format, so without one nothing is raised
+	if (client.fallback == nil) || (client.fallbackSize <= client.responseSizeLimit()) {
+		return remote.Option{}, false
+	}
+
+	option := remote.Option{
+		AfterRequest: func(txn *remote.Transaction, response *http.Response) error {
+
+			// RULE: An error's body is never read for the fallback, so it keeps the client's own cap
+			if (response.StatusCode < http.StatusOK) || (response.StatusCode >= http.StatusMultipleChoices) {
+				return nil
+			}
+
+			if usesFallbackSize(response.Header.Get("Content-Type")) {
+				txn.MaxResponseSize(client.fallbackSize)
+			}
+
+			return nil
+		},
+	}
+
+	return option, true
+}
+
+// usesFallbackSize reports whether a response of this type is read under the fallback's cap: neither
+// ActivityPub, nor a web page, which the webpage layer reads for itself.
+func usesFallbackSize(contentType string) bool {
+
+	if hannibal.IsActivityPubContentType(contentType) {
+		return false
+	}
+
+	mediaType, _, _ := strings.Cut(strings.ToLower(contentType), ";")
+	mediaType = strings.TrimSpace(mediaType)
+
+	return (mediaType != "text/html") && (mediaType != "application/xhtml+xml")
 }
 
 // rejected returns the empty document that accompanies a rejection, carrying the response headers.

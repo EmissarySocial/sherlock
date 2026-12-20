@@ -33,6 +33,10 @@ func (client Client) Load(id string, options ...any) (streams.Document, error) {
 
 	const location = "sherlock.webfinger.Load"
 
+	if client.innerClient == nil {
+		return streams.NilDocument(), derp.Internal(location, "Client has no inner client")
+	}
+
 	isWebfinger, newURI, err := client.isWebfinger(id)
 
 	if err != nil {
@@ -53,6 +57,10 @@ func (client Client) Delete(uri string) error {
 
 	const location = "sherlock.webfinger.Delete"
 
+	if client.innerClient == nil {
+		return derp.Internal(location, "Client has no inner client")
+	}
+
 	isWebfinger, newURI, err := client.isWebfinger(uri)
 
 	if err != nil {
@@ -69,6 +77,13 @@ func (client Client) Delete(uri string) error {
 
 // Save forwards a document to the inner client's cache.
 func (client Client) Save(document streams.Document) error {
+
+	const location = "sherlock.webfinger.Save"
+
+	if client.innerClient == nil {
+		return derp.Internal(location, "Client has no inner client")
+	}
+
 	return client.innerClient.Save(document)
 }
 

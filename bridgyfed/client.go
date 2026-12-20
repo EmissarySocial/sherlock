@@ -3,6 +3,8 @@ package bridgyfed
 import (
 	"strings"
 
+	"github.com/benpate/derp"
+
 	"github.com/benpate/hannibal/streams"
 	"github.com/benpate/hannibal/vocab"
 	"github.com/benpate/remote/options"
@@ -37,6 +39,12 @@ func New(innerClient streams.Client, options ...ClientOption) streams.Client {
 // inner client (with the original id) when it is not a Bluesky handle or fails.
 func (client Client) Load(id string, loadOptions ...any) (streams.Document, error) {
 
+	const location = "bridgyfed.Client.Load"
+
+	if client.innerClient == nil {
+		return streams.NilDocument(), derp.Internal(location, "Client has no inner client")
+	}
+
 	// If we think we can load this URL, then try to..
 	if looksLikeBluesky, bridgyHandle := client.looksLikeBluesky(id); looksLikeBluesky {
 
@@ -60,6 +68,12 @@ func (client Client) Load(id string, loadOptions ...any) (streams.Document, erro
 // inner client (with the original id) when it is not a Bluesky handle or fails.
 func (client Client) Delete(id string) error {
 
+	const location = "bridgyfed.Client.Delete"
+
+	if client.innerClient == nil {
+		return derp.Internal(location, "Client has no inner client")
+	}
+
 	// If we think we can load this URL, then try to..
 	if looksLikeBluesky, bridgyHandle := client.looksLikeBluesky(id); looksLikeBluesky {
 
@@ -78,6 +92,13 @@ func (client Client) Delete(id string) error {
 
 // Save forwards a document to the inner client's cache.
 func (client Client) Save(document streams.Document) error {
+
+	const location = "bridgyfed.Client.Save"
+
+	if client.innerClient == nil {
+		return derp.Internal(location, "Client has no inner client")
+	}
+
 	return client.innerClient.Save(document)
 }
 

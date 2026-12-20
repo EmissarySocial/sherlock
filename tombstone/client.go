@@ -25,7 +25,9 @@ func New(innerClient streams.Client) *Client {
 
 	// Default our child's "RootClient" to our current value.
 	// This may be overridden by a parent
-	result.innerClient.SetRootClient(result)
+	if result.innerClient != nil {
+		result.innerClient.SetRootClient(result)
+	}
 
 	// Woot woot.
 	return result
@@ -44,6 +46,12 @@ func (client *Client) SetRootClient(rootClient streams.Client) {
 
 // Load retrieves a URL from the cache/interweb, returning it as a streams.Document
 func (client *Client) Load(url string, options ...any) (streams.Document, error) {
+
+	const location = "tombstone.Client.Load"
+
+	if client.innerClient == nil {
+		return streams.NilDocument(), derp.Internal(location, "Client has no inner client")
+	}
 
 	// Try to load the document from the inner client.
 	result, err := client.innerClient.Load(url, options...)
@@ -76,10 +84,24 @@ func (client *Client) Load(url string, options ...any) (streams.Document, error)
 
 // Save forwards a document to the inner client's cache.
 func (client *Client) Save(document streams.Document) error {
+
+	const location = "tombstone.Client.Save"
+
+	if client.innerClient == nil {
+		return derp.Internal(location, "Client has no inner client")
+	}
+
 	return client.innerClient.Save(document)
 }
 
 // Delete removes a single document from the cache
 func (client *Client) Delete(url string) error {
+
+	const location = "tombstone.Client.Delete"
+
+	if client.innerClient == nil {
+		return derp.Internal(location, "Client has no inner client")
+	}
+
 	return client.innerClient.Delete(url)
 }

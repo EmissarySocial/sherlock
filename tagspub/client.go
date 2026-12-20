@@ -1,6 +1,7 @@
 package tagspub
 
 import (
+	"github.com/benpate/derp"
 	"github.com/benpate/hannibal/streams"
 )
 
@@ -33,6 +34,12 @@ func New(innerClient streams.Client, options ...ClientOption) streams.Client {
 // to the inner client (with the original URI) when it is not a hashtag or fails.
 func (client Client) Load(uri string, options ...any) (streams.Document, error) {
 
+	const location = "tagspub.Client.Load"
+
+	if client.innerClient == nil {
+		return streams.NilDocument(), derp.Internal(location, "Client has no inner client")
+	}
+
 	// Process URIs that look like a hashtags
 	if match, newURI := client.isHashtag(uri); match {
 
@@ -53,6 +60,12 @@ func (client Client) Load(uri string, options ...any) (streams.Document, error) 
 // to the inner client (with the original URI) when it is not a hashtag or fails.
 func (client Client) Delete(uri string) error {
 
+	const location = "tagspub.Client.Delete"
+
+	if client.innerClient == nil {
+		return derp.Internal(location, "Client has no inner client")
+	}
+
 	// Process URIs that look like a hashtags
 	if match, newURI := client.isHashtag(uri); match {
 
@@ -71,6 +84,13 @@ func (client Client) Delete(uri string) error {
 
 // Save forwards a document to the inner client's cache.
 func (client Client) Save(document streams.Document) error {
+
+	const location = "tagspub.Client.Save"
+
+	if client.innerClient == nil {
+		return derp.Internal(location, "Client has no inner client")
+	}
+
 	return client.innerClient.Save(document)
 }
 

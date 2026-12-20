@@ -24,6 +24,11 @@ func newItem(parsed *gofeed.Item, baseURL string) Item {
 		Enclosures: enclosures(parsed, baseURL),
 	}
 
+	// Summary: the parser's choice, else a Media RSS description, which is how YouTube describes a video
+	if result.Summary == "" {
+		result.Summary = plainText(mediaDescription(parsed.Extensions))
+	}
+
 	// Content is the full text when the feed has one, and the description when it is markup
 	switch {
 	case strings.TrimSpace(parsed.Content) != "":
@@ -97,6 +102,11 @@ func enclosures(parsed *gofeed.Item, baseURL string) []Enclosure {
 		}
 
 		if _, exists := seen[absoluteURL]; exists {
+			return
+		}
+
+		// RULE: No browser plays a Flash file, so it is not offered as media
+		if isFlash(mediaType) {
 			return
 		}
 
@@ -175,6 +185,29 @@ func mediaThumbnail(extensions ext.Extensions) string {
 	return ""
 }
 
+// mediaDescription returns the text of the first Media RSS description, or an empty string.
+func mediaDescription(extensions ext.Extensions) string {
+
+	for _, description := range mediaElements(extensions, "description") {
+		if value := strings.TrimSpace(description.Value); value != "" {
+			return value
+		}
+	}
+
+	return ""
+}
+
+// isFlash returns TRUE if a media type names a Flash file.
+func isFlash(mediaType string) bool {
+
+	switch strings.ToLower(strings.TrimSpace(mediaType)) {
+	case "application/x-shockwave-flash", "application/vnd.adobe.flash-movie", "application/futuresplash":
+		return true
+	}
+
+	return false
+}
+
 // mediaDuration returns the playing time of the first Media RSS content that declares one.
 func mediaDuration(extensions ext.Extensions) time.Duration {
 
@@ -187,7 +220,8 @@ func mediaDuration(extensions ext.Extensions) time.Duration {
 	return 0
 }
 
-// playingTime parses a duration written as seconds, MM:SS, or HH:MM:SS. Anything else is zero.
+// playingTime parses a duration written as seconds, MM:SS, or HH:MM:SS. Anything else, or anything
+// longer than maxPlayingTime, is zero.
 func playingTime(value string) time.Duration {
 
 	parts := strings.Split(strings.TrimSpace(value), ":")
@@ -208,6 +242,11 @@ func playingTime(value string) time.Duration {
 		}
 
 		total = (total * 60) + number
+	}
+
+	// RULE: The seconds are checked before they are multiplied, so they cannot overflow
+	if total > int64(maxPlayingTime/time.Second) {
+		return 0
 	}
 
 	return time.Duration(total) * time.Second

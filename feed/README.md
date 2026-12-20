@@ -24,7 +24,9 @@ if response.Outcome == feed.OutcomeUpdated {
 - **The body decides the format.** `Parse` does not look at a Content-Type. A body that is not a feed returns an error that `IsNotAFeed` recognizes, with `HTML`, `JSON`, or `UNKNOWN` in its details.
 - **`Feed.SelfURL` is a claim, not an identity.** Nothing in this package uses it as an id. `Fallback` reports it, and the `activitypub` client decides whether to believe it.
 - **An item's id is minted, not read.** `Actor` writes each id as the actor's id, a `#`, and a hash of the item's GUID, link, or title and date. A feed controls only the input to the hash, so it cannot name a document on another host.
+- **`Parse` keeps a feed's first 400 items,** four times the `MaxItems` that `Actor` writes, which leaves room for the items `Actor` skips. A `<ttl>` is clamped to a year, and a playing time over 1000 hours reads as unknown, so neither overflows.
 - **A missing date stays missing.** Inventing one would re-date the item on every read.
+- **Media RSS fills what the feed leaves out.** A `media:description` is the summary when there is no other, which is how YouTube describes a video, and a `media:thumbnail` is the artwork. A Flash file is never an attachment, since no browser plays one.
 - **Everything read is untrusted.** Content is sanitized, links are resolved and must be `http` or `https`, an author's email address is dropped, and a panic in the third-party parser comes back as an error.
 - **The package does not import hannibal.** `Actor` returns a plain map.
 - **`Fetch` is unsigned and refuses private addresses** unless `WithAllowPrivateIPs(true)` is passed. A 304 and a 410 are outcomes, not errors.

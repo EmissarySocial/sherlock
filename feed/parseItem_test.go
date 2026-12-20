@@ -23,6 +23,11 @@ func TestPlayingTime(t *testing.T) {
 	require.Zero(t, playingTime("1::3"))
 	require.Zero(t, playingTime("99999999999999999999"))
 	require.Zero(t, playingTime("1.5"))
+
+	// A playing time that would overflow when multiplied, or is longer than any recording
+	require.Zero(t, playingTime("2147483647:59:59"))
+	require.Zero(t, playingTime("1000:00:01"))
+	require.Equal(t, maxPlayingTime, playingTime("1000:00:00"))
 }
 
 func TestCategories(t *testing.T) {
@@ -78,4 +83,43 @@ func TestNewItem_Empty(t *testing.T) {
 	require.Empty(t, item.ContentHTML)
 	require.True(t, item.Published.IsZero())
 	require.Empty(t, item.Enclosures)
+}
+
+func TestNewItem_MediaDescription(t *testing.T) {
+
+	parsed := &gofeed.Item{
+		Title: "A Video",
+		Extensions: ext.Extensions{"media": {
+			"group": {{Children: map[string][]ext.Extension{
+				"description": {{Value: "Watch live:\nhttps://example.com\n\n#tag"}},
+				"content":     {{Attrs: map[string]string{"url": "https://example.com/v/abc?version=3", "type": "application/x-shockwave-flash"}}},
+				"thumbnail":   {{Attrs: map[string]string{"url": "https://example.com/abc.jpg"}}},
+			}}},
+		}},
+	}
+
+	item := newItem(parsed, "https://example.com/feed.xml")
+
+	require.Equal(t, "Watch live: https://example.com #tag", item.Summary, "a Media RSS description is the summary when there is no other")
+	require.Empty(t, item.Enclosures, "a Flash player is not media anyone can play")
+	require.Equal(t, "https://example.com/abc.jpg", item.ImageURL)
+}
+
+func TestNewItem_DescriptionOutranksMedia(t *testing.T) {
+
+	parsed := &gofeed.Item{
+		Description: "The feed's own summary",
+		Extensions: ext.Extensions{"media": {
+			"description": {{Value: "The media description"}},
+		}},
+	}
+
+	require.Equal(t, "The feed's own summary", newItem(parsed, "https://example.com/").Summary)
+}
+
+func TestIsFlash(t *testing.T) {
+	require.True(t, isFlash("application/x-shockwave-flash"))
+	require.True(t, isFlash(" Application/X-Shockwave-Flash "))
+	require.False(t, isFlash("video/mp4"))
+	require.False(t, isFlash(""))
 }

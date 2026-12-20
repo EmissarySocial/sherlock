@@ -3,6 +3,8 @@ package feed
 import (
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -281,4 +283,32 @@ func TestRSSTTL_NegativeAndJunkAreIgnored(t *testing.T) {
 		require.NoError(t, err)
 		require.Zero(t, feed.TTL, "ttl %q", ttl)
 	}
+}
+
+func TestRSSTTL_LargeValueIsClamped(t *testing.T) {
+
+	// 2147483647 minutes overflows a time.Duration when it is multiplied
+	for _, ttl := range []string{"2147483647", "600000"} {
+		body := []byte(`<rss version="2.0"><channel><title>t</title><ttl>` + ttl + `</ttl></channel></rss>`)
+		feed, err := Parse(body, "https://example.com/feed")
+		require.NoError(t, err)
+		require.Equal(t, maxTTL, feed.TTL, "ttl %q", ttl)
+	}
+}
+
+func TestParse_KeepsABoundedNumberOfItems(t *testing.T) {
+
+	var body strings.Builder
+	body.WriteString(`<rss version="2.0"><channel><title>t</title>`)
+
+	for index := range maxParsedItems + 50 {
+		body.WriteString(`<item><title>Item ` + strconv.Itoa(index) + `</title></item>`)
+	}
+
+	body.WriteString(`</channel></rss>`)
+
+	feed, err := Parse([]byte(body.String()), "https://example.com/feed")
+	require.NoError(t, err)
+	require.Len(t, feed.Items, maxParsedItems)
+	require.Equal(t, "Item 0", feed.Items[0].Title, "the first items are the ones kept")
 }

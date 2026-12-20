@@ -15,8 +15,8 @@ import (
 	"github.com/mmcdole/gofeed/rss"
 )
 
-// Parse reads a feed from a response body, resolving relative links against baseURL.
-// A body that is not a feed returns an error that IsNotAFeed recognizes.
+// Parse reads a feed from a response body, resolving relative links against baseURL, and keeps
+// its first 400 items.  A body that is not a feed returns an error that IsNotAFeed recognizes.
 func Parse(body []byte, baseURL string) (Feed, error) {
 
 	const location = "feed.Parse"
@@ -50,7 +50,7 @@ func Parse(body []byte, baseURL string) (Feed, error) {
 		Language:    strings.TrimSpace(parsed.Language),
 		Authors:     authors(parsed.Authors, baseURL),
 		Updated:     timeValue(parsed.UpdatedParsed),
-		Items:       make([]Item, 0, len(parsed.Items)),
+		Items:       make([]Item, 0, min(len(parsed.Items), maxParsedItems)),
 	}
 
 	if parsed.Image != nil {
@@ -68,6 +68,11 @@ func Parse(body []byte, baseURL string) (Feed, error) {
 	}
 
 	for _, parsedItem := range parsed.Items {
+
+		// RULE: A feed's newest items come first, and the rest are never shown
+		if len(result.Items) >= maxParsedItems {
+			break
+		}
 
 		// RULE: A nil item says nothing
 		if parsedItem == nil {
@@ -199,9 +204,9 @@ func rssHubs(extensions ext.Extensions, baseURL string) []string {
 // rssTTL returns the refresh interval an RSS feed declares, from <ttl> or the syndication module.
 func rssTTL(feed *rss.Feed) time.Duration {
 
-	// <ttl> is a count of minutes
+	// <ttl> is a count of minutes, and is clamped before it is multiplied, so it cannot overflow
 	if minutes, err := strconv.ParseInt(strings.TrimSpace(feed.TTL), 10, 32); (err == nil) && (minutes > 0) {
-		return time.Duration(minutes) * time.Minute
+		return time.Duration(min(minutes, int64(maxTTL/time.Minute))) * time.Minute
 	}
 
 	// The syndication module names a period, and how many updates happen within it

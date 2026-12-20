@@ -1,6 +1,9 @@
 package feed
 
-import "net/http"
+import (
+	"net/http"
+	"time"
+)
 
 // Formats that Parse recognizes.
 const (
@@ -28,6 +31,16 @@ const DefaultMaxResponseSize int64 = 1 << 20
 
 // MaxItems is the largest number of items that Actor writes into an outbox.
 const MaxItems = 100
+
+// maxParsedItems is the largest number of items that Parse keeps, which leaves room for the
+// items that Actor skips
+const maxParsedItems = 4 * MaxItems
+
+// maxTTL is the longest refresh interval that Parse reports
+const maxTTL = 365 * 24 * time.Hour
+
+// maxPlayingTime is the longest playing time that Parse reports. A longer one reads as unknown.
+const maxPlayingTime = 1000 * time.Hour
 
 // acceptFeeds is the Accept header that Fetch sends.
 const acceptFeeds = "application/feed+json, application/atom+xml, application/rss+xml, application/xml;q=0.9, text/xml;q=0.9, */*;q=0.5"

@@ -6,7 +6,8 @@ and native HTML signals.
 The work happens in the sub-packages. Webpage metadata extraction is the
 metadata sub-package, whose Get function fetches a URL once and returns an
 oEmbed-adjacent Preview. ActivityStreams loading is a stack of client
-middlewares -- activitypub, tombstone, webfinger, bridgyfed, and tagspub --
+middlewares -- activitypub, webpage, tombstone, webfinger, bridgyfed, and
+tagspub --
 each implementing hannibal's streams.Client interface.
 
 This root package holds only what those sub-packages and their callers share:

@@ -34,9 +34,11 @@ The metadata engine fetches once, parses once, and merges every in-page format i
 
 The ActivityStreams half of Sherlock is a stack of client middlewares. Most just resolve a format, but a few rewrite an identifier into something the rest of the stack can resolve, or substitute a placeholder for a missing document. Each is its own subpackage with its own README and placement rules.
 
-- [activitypub](activitypub/) — loads ActivityPub documents directly from their canonical URLs. This is the bottom of the stack, and the only layer that fetches.
+- [activitypub](activitypub/) — loads ActivityPub documents directly from their canonical URLs. This is the bottom of the stack, and the only layer that fetches documents.
 
 - [feed](feed/README.md) — reads RSS, Atom, and JSON Feed, and maps a feed onto an actor whose outbox contains its items. Passed to `activitypub.WithFallback`, it makes a feed URL load like any other actor.
+
+- [webpage](webpage/README.md) — loads a web page as the actor of the feed it advertises, when that feed names the page as its home. It sits directly above `activitypub`.
 
 - [webfinger](webfinger/README.md) — recognizes `@user@host` handles and resolves them to a canonical ActivityPub URL for the rest of the stack to load. The rewriters below all hand off to it.
 
@@ -89,8 +91,11 @@ client := tagspub.New(
     bridgyfed.New(
         webfinger.New(
             tombstone.New(
-                activitypub.New(
-                    activitypub.WithUserAgent("my-app/1.0"),
+                webpage.New(
+                    activitypub.New(
+                        activitypub.WithUserAgent("my-app/1.0"),
+                        activitypub.WithFallback(feed.Fallback),
+                    ),
                 ),
             ),
         ),

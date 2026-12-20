@@ -64,7 +64,7 @@ func TestLinkHeader(t *testing.T) {
 		t.Helper()
 		header := http.Header{}
 		header.Add("Link", value)
-		require.ElementsMatch(t, expected, LinkHeader(header, relation, "https://example.com/dir/feed"), value)
+		require.ElementsMatch(t, expected, linkHeader(header, relation, "https://example.com/dir/feed"), value)
 	}
 
 	check(`<https://hub.example/>; rel="hub"`, "hub", "https://hub.example/")
@@ -85,5 +85,5 @@ func TestLinkHeader(t *testing.T) {
 	check(``, "hub")
 	check(`;;;,,,===`, "hub")
 
-	require.Empty(t, LinkHeader(nil, "hub", "https://example.com/"), "a nil header names nothing")
+	require.Empty(t, linkHeader(nil, "hub", "https://example.com/"), "a nil header names nothing")
 }

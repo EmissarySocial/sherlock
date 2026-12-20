@@ -20,12 +20,12 @@ func Fallback(body []byte, header http.Header, id string) (map[string]any, strin
 	}
 
 	// The HTTP Link header may name hubs, and the feed's own URL, that the body does not
-	for _, hub := range LinkHeader(header, "hub", id) {
+	for _, hub := range linkHeader(header, "hub", id) {
 		parsed.Hubs = appendURL(parsed.Hubs, hub)
 	}
 
 	if parsed.SelfURL == "" {
-		if links := LinkHeader(header, "self", id); len(links) > 0 {
+		if links := linkHeader(header, "self", id); len(links) > 0 {
 			parsed.SelfURL = links[0]
 		}
 	}
@@ -33,8 +33,8 @@ func Fallback(body []byte, header http.Header, id string) (map[string]any, strin
 	return Actor(parsed, id), parsed.SelfURL, nil
 }
 
-// LinkHeader returns the absolute URLs that an HTTP Link header names for one relation.
-func LinkHeader(header http.Header, relation string, baseURL string) []string {
+// linkHeader returns the absolute URLs that an HTTP Link header names for one relation.
+func linkHeader(header http.Header, relation string, baseURL string) []string {
 
 	result := make([]string, 0)
 

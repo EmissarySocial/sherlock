@@ -80,7 +80,7 @@ func FuzzParse(f *testing.F) {
 	})
 }
 
-// FuzzLinkHeader checks that no Link header can make LinkHeader panic or return a link that
+// FuzzLinkHeader checks that no Link header can make linkHeader panic or return a link that
 // is not an absolute web link.
 func FuzzLinkHeader(f *testing.F) {
 
@@ -94,7 +94,7 @@ func FuzzLinkHeader(f *testing.F) {
 		header := http.Header{}
 		header.Add("Link", value)
 
-		for _, link := range LinkHeader(header, "hub", "https://fuzz.example/") {
+		for _, link := range linkHeader(header, "hub", "https://fuzz.example/") {
 			if !strings.HasPrefix(link, "http://") && !strings.HasPrefix(link, "https://") {
 				t.Fatalf("link %q is not a web link", link)
 			}

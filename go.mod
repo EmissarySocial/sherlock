@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/benpate/derp v0.51.0
 	github.com/benpate/digit v0.18.0
-	github.com/benpate/hannibal v0.52.0
+	github.com/benpate/hannibal v0.56.0
 	github.com/benpate/oembed v0.6.0
 	github.com/benpate/remote v0.33.0
 	github.com/benpate/rosetta v0.58.0

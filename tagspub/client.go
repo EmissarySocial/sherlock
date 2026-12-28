@@ -1,8 +1,8 @@
 package tagspub
 
 import (
+	"github.com/EmissarySocial/hannibal/streams"
 	"github.com/benpate/derp"
-	"github.com/benpate/hannibal/streams"
 )
 
 // Client represents a Tags.Pub "middleware" that takes

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/EmissarySocial/hannibal/streams"
 	"github.com/benpate/derp"
-	"github.com/benpate/hannibal/streams"
 	"github.com/benpate/remote"
 	"github.com/benpate/sherlock/metadata"
 )

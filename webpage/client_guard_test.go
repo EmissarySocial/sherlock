@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/benpate/hannibal/streams"
+	"github.com/EmissarySocial/hannibal/streams"
 	"github.com/benpate/sherlock/activitypub"
 	"github.com/benpate/sherlock/feed"
 	"github.com/stretchr/testify/require"

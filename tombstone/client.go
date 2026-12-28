@@ -3,10 +3,10 @@
 package tombstone
 
 import (
+	"github.com/EmissarySocial/hannibal/property"
+	"github.com/EmissarySocial/hannibal/streams"
+	"github.com/EmissarySocial/hannibal/vocab"
 	"github.com/benpate/derp"
-	"github.com/benpate/hannibal/property"
-	"github.com/benpate/hannibal/streams"
-	"github.com/benpate/hannibal/vocab"
 )
 
 // Client wraps an inner streams.Client, substituting a Tombstone document when

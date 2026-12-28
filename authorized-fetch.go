@@ -4,8 +4,8 @@ import (
 	"crypto"
 	"net/http"
 
+	"github.com/EmissarySocial/hannibal/sigs"
 	"github.com/benpate/derp"
-	"github.com/benpate/hannibal/sigs"
 	"github.com/benpate/remote"
 	"github.com/rs/zerolog/log"
 )

@@ -3,10 +3,10 @@ package webfinger
 import (
 	"strings"
 
+	"github.com/EmissarySocial/hannibal"
+	"github.com/EmissarySocial/hannibal/streams"
 	"github.com/benpate/derp"
 	"github.com/benpate/digit"
-	"github.com/benpate/hannibal"
-	"github.com/benpate/hannibal/streams"
 	"github.com/benpate/remote"
 )
 

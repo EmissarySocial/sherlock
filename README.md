@@ -83,7 +83,7 @@ The engine never imports ActivityStreams types — the package boundary enforces
 
 ### Loading an ActivityStreams document
 
-Each middleware implements the [Hannibal](https://github.com/benpate/hannibal) `streams.Client` interface, so a stack of them can serve as the HTTP client for that ActivityPub library. Order matters, and each subpackage's README states its own placement rule.
+Each middleware implements the [Hannibal](https://github.com/EmissarySocial/hannibal) `streams.Client` interface, so a stack of them can serve as the HTTP client for that ActivityPub library. Order matters, and each subpackage's README states its own placement rule.
 
 ```go
 // Innermost first: each layer wraps the one below it.

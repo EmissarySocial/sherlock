@@ -1,11 +1,11 @@
-module github.com/benpate/sherlock
+module github.com/EmissarySocial/sherlock
 
 go 1.27.5
 
 require (
 	github.com/benpate/derp v0.51.0
 	github.com/benpate/digit v0.18.0
-	github.com/benpate/hannibal v0.55.0
+	github.com/EmissarySocial/hannibal v0.59.0
 	github.com/benpate/oembed v0.6.0
 	github.com/benpate/remote v0.33.0
 	github.com/benpate/rosetta v0.58.0

@@ -2,7 +2,7 @@
 
 Sherlock's extraction engine: fetch a web page once and return everything it says about itself as a `Preview` — title, description, canonical URL, thumbnail, embed, provider, authors, dates, and a semantic `Kind`.
 
-The shape is oEmbed's field names on an ActivityStreams-shaped object — the same hybrid as Mastodon's `PreviewCard`. It is a rebuildable value, never persisted or federated, and it is not ActivityStreams: callers who need AS2 use `sherlock.Client.Load` instead.
+The shape is oEmbed's field names on an ActivityStreams-shaped object — the same hybrid as Mastodon's `PreviewCard`. It is a rebuildable value, never persisted or federated, and it is not ActivityStreams: callers who need the AS2 document at a URL load it through the [client middleware](../README.md#loading-an-activitystreams-document) instead.
 
 ## Usage
 
@@ -14,10 +14,15 @@ if err != nil {
     return err
 }
 
-fmt.Println(preview.Title, preview.Kind, preview.Thumbnail.URL)
+fmt.Println(preview.Title, preview.Kind)
+
+// Groups are nil when no source filled them
+if preview.Thumbnail != nil {
+    fmt.Println(preview.Thumbnail.URL)
+}
 ```
 
-`sherlock.Client.Metadata` is a thin wrapper that threads the Client's configuration (User-Agent, Authorized Fetch signatures, SSRF policy, body cap) into `Get`. Use `Get` directly when you have no Client.
+`Links` takes the same options and returns only the page's address and the feeds it advertises. It makes one request and runs no extraction.
 
 ## How it works
 
@@ -36,10 +41,10 @@ The oEmbed endpoint is the only extra network hop, and it is gated: called only 
 | Option | Default | Purpose |
 |---|---|---|
 | `WithUserAgent` | empty | User-Agent sent on every request |
-| `WithRemoteOptions` | none | extra `remote.Option`s (signatures, instrumentation) |
+| `WithRemoteOptions` | none | extra `remote.Option`s (signatures, instrumentation) for every request: the page, its ActivityStreams alternate, and its oEmbed endpoint. These go to every server that a page leads to, so never pass a credential meant for one host |
 | `WithAllowPrivateIPs` | `false` | SSRF guard — set TRUE only for httptest servers or intentional LAN targets |
 | `WithAllowSandboxEmbeds` | `false` | let non-extractable oEmbed HTML become an `EmbedProviderHTML` embed for a sandboxed iframe |
-| `WithMaxBodySize` | 1 MB | response body cap; oversize bodies are truncated |
+| `WithMaxResponseSize` | 1 MB | largest response read. Past it, a page is truncated, and an ActivityStreams alternate or an oEmbed answer is refused |
 
 ## Rendering embeds
 

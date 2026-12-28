@@ -14,8 +14,8 @@ func WithUserAgent(userAgent string) GetOption {
 	}
 }
 
-// WithRemoteOptions adds remote.Options that are passed to the remote
-// library when making requests (signatures, caching, instrumentation).
+// WithRemoteOptions adds remote.Options, such as a signature, to every request. These go to every
+// server that a page leads to, so never pass a credential meant for one host.
 func WithRemoteOptions(options ...remote.Option) GetOption {
 	return func(c *config) {
 		c.RemoteOptions = append(c.RemoteOptions, options...)
@@ -43,12 +43,12 @@ func WithAllowSandboxEmbeds(allow bool) GetOption {
 	}
 }
 
-// WithMaxBodySize caps how many bytes are read from any response body;
-// values of zero or less restore DefaultMaxBodySize.
-func WithMaxBodySize(maxBytes int64) GetOption {
+// WithMaxResponseSize sets the largest response, in bytes, that is read. A larger page is truncated,
+// not refused. A value below one keeps DefaultMaxResponseSize.
+func WithMaxResponseSize(bytes int64) GetOption {
 	return func(c *config) {
-		// The zero-or-less fallback is NOT repeated here: config.maxBodySize()
+		// The zero-or-less fallback is NOT repeated here: config.maxResponseSize()
 		// owns that rule, and every reader goes through it.
-		c.MaxBodySize = maxBytes
+		c.MaxResponseSize = bytes
 	}
 }

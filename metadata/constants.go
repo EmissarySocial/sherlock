@@ -4,9 +4,9 @@ package metadata
  * Fetch Limits
  ******************************************/
 
-// DefaultMaxBodySize is the default cap (1MB) on response bodies read by the
+// DefaultMaxResponseSize is the default cap (1MB) on response bodies read by the
 // metadata engine. Bodies larger than this are truncated, not rejected.
-const DefaultMaxBodySize = 1 << 20
+const DefaultMaxResponseSize = 1 << 20
 
 // maxDimension bounds any declared width or height. Values above it are
 // treated as absent — no real image or player is a million pixels wide.

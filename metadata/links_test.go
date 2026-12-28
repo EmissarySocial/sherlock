@@ -65,7 +65,7 @@ func TestLinks_LargePageIsTruncated(t *testing.T) {
 	}))
 	defer server.Close()
 
-	result, err := Links(context.Background(), server.URL, WithAllowPrivateIPs(true), WithMaxBodySize(1024))
+	result, err := Links(context.Background(), server.URL, WithAllowPrivateIPs(true), WithMaxResponseSize(1024))
 	require.NoError(t, err)
 	require.Equal(t, []FeedLink{{URL: server.URL + "/feed.xml", MediaType: "application/rss+xml"}}, result.Feeds)
 }

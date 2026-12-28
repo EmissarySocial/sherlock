@@ -28,7 +28,7 @@ Bounds and security decisions are **not** subject to Postel's liberality. They a
 |---|---|---|
 | `boundDimension` | BOUND — never widened for a peer | `normalize.go` |
 | `parseInt` overflow bail | BOUND | `extract-opengraph.go` |
-| `config.maxBodySize()` | BOUND — oversize is truncated, not accommodated | `config.go` |
+| `config.maxResponseSize()` | BOUND — oversize is truncated, not accommodated | `config.go` |
 | `normalizeCanonicalURL` same-origin | SECURITY — decides identity; permanently fenced | `normalize.go` |
 | `normalizeURL` rejecting `"null"`/`"undefined"` | STRICTNESS — rejects rather than accepts (but see below) | `normalize.go` |
 

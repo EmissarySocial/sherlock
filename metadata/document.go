@@ -54,14 +54,14 @@ func newDocument(ctx context.Context, config config, url string) (*document, err
 	// through a pointer, which static nil analysis cannot follow, so a nil
 	// start reads as a possible nil slice at the trim below.
 	body := []byte{}
-	maxBodySize := config.maxBodySize()
+	maxResponseSize := config.maxResponseSize()
 
 	txn := remote.Get(url).
 		WithContext(ctx).
 		UserAgent(config.UserAgent).
 		Header("Accept", "application/activity+json, text/html;q=0.9, */*;q=0.8").
 		AllowPrivateIPs(config.AllowPrivateIPs).
-		With(capBody(maxBodySize)).
+		With(capBody(maxResponseSize)).
 		With(config.RemoteOptions...).
 		Result(&body)
 
@@ -71,10 +71,10 @@ func newDocument(ctx context.Context, config config, url string) (*document, err
 
 	// RULE: capBody reads one byte past the cap, so an over-length body proves
 	// the server had more to give. Trim that probe byte back off.
-	truncated := int64(len(body)) > maxBodySize
+	truncated := int64(len(body)) > maxResponseSize
 
 	if truncated {
-		body = body[:maxBodySize]
+		body = body[:maxResponseSize]
 	}
 
 	result := &document{

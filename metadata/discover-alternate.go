@@ -8,9 +8,8 @@ import (
 	"golang.org/x/net/html"
 )
 
-// discoverAlternate fetches a page's <link rel="alternate"> ActivityStreams
-// representation (FEP-22b6), returning an empty partial when there is none or
-// the fetch fails.
+// discoverAlternate fetches a page's <link rel="alternate"> ActivityStreams representation (FEP-22b6),
+// returning an empty partial when there is none or the fetch fails.
 func discoverAlternate(ctx context.Context, config config, doc *document) partial {
 
 	// Servers that publish an alternate but do not content-negotiate are the
@@ -42,7 +41,7 @@ func discoverAlternate(ctx context.Context, config config, doc *document) partia
 		UserAgent(config.UserAgent).
 		Header("Accept", contentTypeActivityPub).
 		AllowPrivateIPs(config.AllowPrivateIPs).
-		MaxResponseSize(config.maxBodySize()).
+		MaxResponseSize(config.maxResponseSize()).
 		With(config.RemoteOptions...).
 		Result(&activityStream)
 

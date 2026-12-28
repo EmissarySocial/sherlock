@@ -95,7 +95,7 @@ func TestNewDocument_Truncation(t *testing.T) {
 	defer server.Close()
 
 	config := testConfig()
-	config.MaxBodySize = 512
+	config.MaxResponseSize = 512
 
 	doc, err := newDocument(context.Background(), config, server.URL)
 	require.NoError(t, err)
@@ -104,7 +104,7 @@ func TestNewDocument_Truncation(t *testing.T) {
 	require.True(t, doc.IsHTML()) // the <head> survived the cap
 
 	// A body exactly at the cap is NOT truncated.
-	config.MaxBodySize = int64(len(big))
+	config.MaxResponseSize = int64(len(big))
 	doc, err = newDocument(context.Background(), config, server.URL)
 	require.NoError(t, err)
 	require.False(t, doc.Truncated)

@@ -3,10 +3,10 @@
 <img alt="Illustration of Sherlock Holmes and Watson in a train car, by Sidney Paget. From Arthur Conan Doyle's 1892 book 'The Adventure of Silver Blaze'" src="https://github.com/EmissarySocial/sherlock/raw/main/meta/The_Adventure_of_Silver_Blaze.jpg" style="width:100%; display:block; margin-bottom:20px;">
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/EmissarySocial/sherlock.svg)](https://pkg.go.dev/github.com/EmissarySocial/sherlock)
-[![Version](https://img.shields.io/github/v/release/benpate/sherlock?include_prereleases&style=flat-square&color=brightgreen)](https://github.com/EmissarySocial/sherlock/releases)
-[![Build Status](https://img.shields.io/github/actions/workflow/status/benpate/sherlock/go.yml?branch=main)](https://github.com/EmissarySocial/sherlock/actions/workflows/go.yml)
+[![Version](https://img.shields.io/github/v/release/EmissarySocial/sherlock?include_prereleases&style=flat-square&color=brightgreen)](https://github.com/EmissarySocial/sherlock/releases)
+[![Build Status](https://img.shields.io/github/actions/workflow/status/EmissarySocial/sherlock/go.yml?branch=main)](https://github.com/EmissarySocial/sherlock/actions/workflows/go.yml)
 [![Go Report Card](https://goreportcard.com/badge/github.com/EmissarySocial/sherlock?style=flat-square)](https://goreportcard.com/report/github.com/EmissarySocial/sherlock)
-[![Codecov](https://img.shields.io/codecov/c/github/benpate/sherlock.svg?style=flat-square)](https://codecov.io/gh/benpate/sherlock)
+[![Codecov](https://img.shields.io/codecov/c/github/EmissarySocial/sherlock.svg?style=flat-square)](https://codecov.io/gh/EmissarySocial/sherlock)
 
 ## Relentless Metadata Inspector
 
@@ -68,12 +68,12 @@ if preview.Thumbnail != nil {
 }
 ```
 
-Options carry the fetch policy. Private and loopback addresses are refused by default as an SSRF guard, and response bodies are capped:
+Options carry the fetch policy. Private and loopback addresses are refused by default as an SSRF guard, and a larger page is truncated at the cap:
 
 ```go
 preview, err := metadata.Get(ctx, "https://my-lan-host.local/article",
     metadata.WithAllowPrivateIPs(true),
-    metadata.WithMaxBodySize(2 * 1024 * 1024),
+    metadata.WithMaxResponseSize(2 * 1024 * 1024),
 )
 ```
 
@@ -109,11 +109,15 @@ Per-call options travel down the stack as `...any`, and the bottom layer keeps t
 
 ### Signing outbound requests
 
-`AuthorizedFetch` is a `remote.Option` that signs a request according to the ActivityPub [Authorized Fetch](https://funfedi.dev/testing_tools/http_signatures/) convention. The `activitypub` middleware applies it for you when given a key pair; pass it directly for any other fetch that needs a signature.
+`AuthorizedFetch` is a `remote.Option` that signs a request according to the ActivityPub [Authorized Fetch](https://funfedi.dev/testing_tools/http_signatures/) convention. The `activitypub` middleware applies it for you when given `WithKeyPairFunc`; use it directly for any other fetch that needs a signature. A missing key ID or private key is an error, so a request that should be signed is never sent unsigned.
 
 ```go
-txn := remote.Get(url).
-    With(sherlock.AuthorizedFetch(publicKeyID, privateKey))
+signature, err := sherlock.AuthorizedFetch(publicKeyID, privateKey)
+if err != nil {
+    return err
+}
+
+txn := remote.Get(url).With(signature)
 ```
 
 ## Image Credit

@@ -14,8 +14,8 @@ func Get(ctx context.Context, url string, options ...GetOption) (Preview, error)
 	const location = "sherlock.metadata.Get"
 
 	// One request negotiates AS2 and HTML together; every in-page extractor
-	// then reads a single parsed tree. Callers who need ActivityStreams use
-	// sherlock's Load instead — a Preview is never AS2.
+	// then reads a single parsed tree. Callers who need ActivityStreams use the
+	// client middleware instead — a Preview is never AS2.
 
 	// RULE: url must not be empty
 	if url == "" {

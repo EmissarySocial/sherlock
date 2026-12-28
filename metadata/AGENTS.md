@@ -20,7 +20,7 @@ A source that declared an empty value HAS spoken, and `null.String.IsZero()` rea
 
 ## Never import hannibal or ActivityStreams types here
 
-The dependency points from `sherlock` into this package and never back. `extractActivityStream` reads the parsed JSON map directly, because hannibal's `streams.Document` getters are live and can fetch — extractors must stay pure over bytes already in hand. `isActivityStream` and `iconSizesAsInt` are duplicated from the parent package for the same reason; that duplication is deliberate.
+The dependency points from the client middleware (`webpage`) into this package and never back. `extractActivityStream` reads the parsed JSON map directly, because hannibal's `streams.Document` getters are live and can fetch — extractors must stay pure over bytes already in hand. `isActivityStream` and `iconSizesAsInt` are written here for the same reason, rather than imported from hannibal.
 
 ## capBody reads one byte past the cap
 

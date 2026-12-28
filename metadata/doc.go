@@ -29,8 +29,8 @@
 // # Boundaries
 //
 // This package is sherlock's extraction engine and deliberately knows nothing
-// about ActivityStreams result types. A Preview is never AS2; the
-// Preview-to-ActivityStreams projection lives in the parent package, which
-// imports this one and never the reverse. Callers who need AS2 use
-// sherlock.Client.Load instead.
+// about ActivityStreams result types: a Preview is never AS2, and nothing here
+// imports hannibal. Callers who need the ActivityStreams document at a URL
+// load it through sherlock's client middleware, starting with the activitypub
+// package.
 package metadata

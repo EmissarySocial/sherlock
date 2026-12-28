@@ -11,8 +11,8 @@ import (
 // isActivityStream returns TRUE if the MIME type is either activity+json or ld+json.
 func isActivityStream(value string) bool {
 
-	// Duplicated from the parent package — the dependency points from
-	// sherlock into this package, never back.
+	// Written here because this package never imports hannibal, whose own
+	// IsActivityPubContentType is looser, and accepts plain JSON too.
 
 	// Spec, not tolerance: ActivityPub §3.2 names BOTH media types, with
 	// activity+json as the short form of ld+json carrying the AS2 profile.
@@ -46,9 +46,6 @@ func defaultHTTPS(uri string) string {
 // iconSizesAsInt converts an icon `sizes` attribute (e.g. "128x128", or a
 // space-separated list) to the largest dimension found, for ranking icons.
 func iconSizesAsInt(value string) int {
-
-	// Duplicated from the parent package's icon sorting — same one-way
-	// dependency rule as above.
 
 	if value == "" {
 		return 0

@@ -15,9 +15,11 @@ import (
 // TestNew_NilInnerClient confirms a Client with no inner client reports an error instead of panicking
 func TestNew_NilInnerClient(t *testing.T) {
 
-	for name, client := range map[string]*Client{
-		"New(nil)": New(nil),
-		"Client{}": {},
+	for name, client := range map[string]Client{
+		"New(nil)":              New(nil),
+		"New(nil *activitypub)": New((*activitypub.Client)(nil)),
+		"New(nil, nil)":         New(nil, nil),
+		"Client{}":              {},
 	} {
 		t.Run(name, func(t *testing.T) {
 			require.NotPanics(t, func() { client.SetRootClient(nil) })

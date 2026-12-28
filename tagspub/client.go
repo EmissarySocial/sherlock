@@ -3,28 +3,33 @@ package tagspub
 import (
 	"github.com/EmissarySocial/hannibal/streams"
 	"github.com/benpate/derp"
+	"github.com/benpate/rosetta/compare"
 )
 
-// Client represents a Tags.Pub "middleware" that takes
-// Hashtag-looking URIs and converts them into WebFinger handles
-//
-// To work properly, this middleware MUST be installed ABOVE
-// the WebFinger middleware.
+// Client is a middleware that rewrites a #hashtag into a WebFinger handle on tags.pub.
+// It MUST be installed ABOVE the webfinger middleware.
 type Client struct {
 	hostname    string
 	innerClient streams.Client
 }
 
 // New returns a fully initialized Client
-func New(innerClient streams.Client, options ...ClientOption) streams.Client {
+func New(innerClient streams.Client, options ...ClientOption) Client {
 
 	result := Client{
-		hostname:    "tags.pub",
-		innerClient: innerClient,
+		hostname: "tags.pub",
 	}
 
+	// RULE: A nil pointer inside the interface counts as no inner client, because calling it would panic
+	if compare.NotNil(innerClient) {
+		result.innerClient = innerClient
+	}
+
+	// RULE: A nil option is skipped, because calling it would panic
 	for _, option := range options {
-		option(&result)
+		if option != nil {
+			option(&result)
+		}
 	}
 
 	return result
@@ -40,15 +45,15 @@ func (client Client) Load(uri string, options ...any) (streams.Document, error) 
 		return streams.NilDocument(), derp.Internal(location, "Client has no inner client")
 	}
 
-	// Process URIs that look like a hashtags
-	if match, newURI := client.isHashtag(uri); match {
+	// Process URIs that look like hashtags
+	if handle, isHashtag := client.webfingerHandle(uri); isHashtag {
 
 		// Try to look up the username via the inner client.
-		if result, err := client.innerClient.Load(newURI, options...); err == nil {
+		if result, err := client.innerClient.Load(handle, options...); err == nil {
 			return result, nil
 		}
 
-		// Fail gracefully. Maybe this WASN'T a proper bridgy URL,
+		// Fail gracefully. Maybe tags.pub doesn't know this tag,
 		// so continue down the stack
 	}
 
@@ -66,15 +71,15 @@ func (client Client) Delete(uri string) error {
 		return derp.Internal(location, "Client has no inner client")
 	}
 
-	// Process URIs that look like a hashtags
-	if match, newURI := client.isHashtag(uri); match {
+	// Process URIs that look like hashtags
+	if handle, isHashtag := client.webfingerHandle(uri); isHashtag {
 
 		// Try to look up the username via the inner client.
-		if err := client.innerClient.Delete(newURI); err == nil {
+		if err := client.innerClient.Delete(handle); err == nil {
 			return nil
 		}
 
-		// Fail gracefully. Maybe this WASN'T a proper bridgy URL,
+		// Fail gracefully. Maybe tags.pub doesn't know this tag,
 		// so continue down the stack
 	}
 
@@ -101,13 +106,15 @@ func (client Client) SetRootClient(rootClient streams.Client) {
 	}
 }
 
-// isHashtag reports whether the id is a hashtag and, if so, returns the
-// "tag@hostname" WebFinger handle it maps to.
-func (client Client) isHashtag(id string) (bool, string) {
+// webfingerHandle returns the "tag@hostname" WebFinger handle that a hashtag maps to, and FALSE
+// when the id is not a hashtag.
+func (client Client) webfingerHandle(id string) (string, bool) {
 
-	if match, newID := IsHashtag(id); match {
-		return true, newID + "@" + client.hostname
+	tag, isHashtag := IsHashtag(id)
+
+	if !isHashtag {
+		return "", false
 	}
 
-	return false, id
+	return tag + "@" + client.hostname, true
 }

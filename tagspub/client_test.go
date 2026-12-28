@@ -38,22 +38,22 @@ func (c *fakeClient) SetRootClient(rootClient streams.Client) {
 }
 
 func TestNew_DefaultHostname(t *testing.T) {
-	client := New(&fakeClient{}).(Client)
+	client := New(&fakeClient{})
 	require.Equal(t, "tags.pub", client.hostname)
 }
 
-func TestIsHashtag_RewritesToWebFingerHandle(t *testing.T) {
-	client := New(&fakeClient{}).(Client)
+func TestWebfingerHandle(t *testing.T) {
+	client := New(&fakeClient{})
 
 	// A hashtag is rewritten into a "tag@hostname" WebFinger handle.
-	match, handle := client.isHashtag("#golang")
+	handle, match := client.webfingerHandle("#golang")
 	require.True(t, match)
 	require.Equal(t, "golang@tags.pub", handle)
 
-	// A non-hashtag is returned unchanged.
-	match, handle = client.isHashtag("not-a-hashtag")
+	// A non-hashtag has no handle.
+	handle, match = client.webfingerHandle("not-a-hashtag")
 	require.False(t, match)
-	require.Equal(t, "not-a-hashtag", handle)
+	require.Empty(t, handle)
 }
 
 func TestLoad_Hashtag_TriesWebFingerHandleFirst(t *testing.T) {

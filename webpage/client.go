@@ -13,6 +13,7 @@ import (
 	"github.com/EmissarySocial/sherlock/metadata"
 	"github.com/benpate/derp"
 	"github.com/benpate/remote"
+	"github.com/benpate/rosetta/compare"
 )
 
 // Client wraps an inner streams.Client. When the inner client cannot read a URL as a document, it
@@ -25,16 +26,23 @@ type Client struct {
 }
 
 // New returns a fully initialized Client
-func New(innerClient streams.Client, options ...ClientOption) *Client {
+func New(innerClient streams.Client, options ...ClientOption) Client {
 
-	result := &Client{
-		innerClient: innerClient,
-		userAgent:   "Sherlock (https://github.com/EmissarySocial/sherlock)",
-		timeout:     defaultTimeout,
+	result := Client{
+		userAgent: "Sherlock (https://github.com/EmissarySocial/sherlock)",
+		timeout:   defaultTimeout,
 	}
 
+	// RULE: A nil pointer inside the interface counts as no inner client, because calling it would panic
+	if compare.NotNil(innerClient) {
+		result.innerClient = innerClient
+	}
+
+	// RULE: A nil option is skipped, because calling it would panic
 	for _, option := range options {
-		option(result)
+		if option != nil {
+			option(&result)
+		}
 	}
 
 	// Default our child's "RootClient" to our current value.
@@ -51,7 +59,7 @@ func New(innerClient streams.Client, options ...ClientOption) *Client {
  ******************************************/
 
 // SetRootClient applies a "top level" client (which is needed by some hannibal client implementations)
-func (client *Client) SetRootClient(rootClient streams.Client) {
+func (client Client) SetRootClient(rootClient streams.Client) {
 	if client.innerClient != nil {
 		client.innerClient.SetRootClient(rootClient)
 	}
@@ -59,7 +67,7 @@ func (client *Client) SetRootClient(rootClient streams.Client) {
 
 // Load retrieves a document from the inner client, or, when the URL answers with a web page, the
 // actor of the feed that the page advertises.
-func (client *Client) Load(url string, options ...any) (streams.Document, error) {
+func (client Client) Load(url string, options ...any) (streams.Document, error) {
 
 	const location = "webpage.Client.Load"
 
@@ -87,7 +95,7 @@ func (client *Client) Load(url string, options ...any) (streams.Document, error)
 }
 
 // Save forwards a document to the inner client's cache.
-func (client *Client) Save(document streams.Document) error {
+func (client Client) Save(document streams.Document) error {
 
 	const location = "webpage.Client.Save"
 
@@ -99,7 +107,7 @@ func (client *Client) Save(document streams.Document) error {
 }
 
 // Delete removes a single document from the cache
-func (client *Client) Delete(url string) error {
+func (client Client) Delete(url string) error {
 
 	const location = "webpage.Client.Delete"
 
@@ -158,7 +166,7 @@ func answeredSuccessfully(err error) bool {
 
 // loadPageFeed reads a page's links, and returns the actor of the first feed that names the page
 // as its home.  Each feed loads through the inner client, so a page's feed never reads a page.
-func (client *Client) loadPageFeed(url string, options []any) (streams.Document, bool) {
+func (client Client) loadPageFeed(url string, options []any) (streams.Document, bool) {
 
 	// RULE: One deadline covers the page and every feed it names, so a page cannot stretch one
 	// Load across several slow servers

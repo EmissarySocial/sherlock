@@ -13,6 +13,7 @@ import (
 // exercised without any network access.
 type fakeClient struct {
 	loadedIDs  []string
+	options    [][]any
 	deletedIDs []string
 	loadErr    error
 	saveCalled bool
@@ -21,6 +22,7 @@ type fakeClient struct {
 
 func (c *fakeClient) Load(id string, options ...any) (streams.Document, error) {
 	c.loadedIDs = append(c.loadedIDs, id)
+	c.options = append(c.options, options)
 	return streams.NilDocument(), c.loadErr
 }
 
@@ -39,12 +41,12 @@ func (c *fakeClient) SetRootClient(rootClient streams.Client) {
 }
 
 func TestNew_DefaultHostname(t *testing.T) {
-	client := New(&fakeClient{}).(Client)
+	client := New(&fakeClient{})
 	require.Equal(t, "bsky.brid.gy", client.hostname)
 }
 
 func TestLooksLikeBluesky_FormatsHandle(t *testing.T) {
-	client := New(&fakeClient{}).(Client)
+	client := New(&fakeClient{})
 
 	// A bluesky-looking handle is rewritten into a Bridgy Fed WebFinger handle.
 	ok, handle := client.looksLikeBluesky("alice.bsky.social")
@@ -110,4 +112,19 @@ func TestSaveAndSetRootClient_ForwardToInner(t *testing.T) {
 
 	client.SetRootClient(&fakeClient{})
 	require.True(t, inner.rootSet)
+}
+
+// TestLoad_LeavesCallerOptionsAlone confirms the Accept header is added to a copy of the caller's
+// options, even when their slice has room for one more
+func TestLoad_LeavesCallerOptionsAlone(t *testing.T) {
+
+	inner := &fakeClient{loadErr: errors.New("bridgy miss")}
+	backing := []any{"first", "untouched"}
+
+	_, _ = New(inner).Load("alice.bsky.social", backing[:1]...)
+
+	require.Equal(t, []any{"first", "untouched"}, backing)
+	require.Len(t, inner.options, 2)
+	require.Len(t, inner.options[0], 2, "the Bridgy Fed lookup carries the Accept header")
+	require.Equal(t, []any{"first"}, inner.options[1], "the fallback carries only the caller's options")
 }

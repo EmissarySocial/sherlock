@@ -11,8 +11,9 @@ import (
 func TestNilInnerClient(t *testing.T) {
 
 	for name, client := range map[string]streams.Client{
-		"New(nil)": New(nil),
-		"Client{}": &Client{},
+		"New(nil)":       New(nil),
+		"New(nil *fake)": New((*fakeInnerClient)(nil)),
+		"Client{}":       Client{},
 	} {
 		t.Run(name, func(t *testing.T) {
 			require.NotPanics(t, func() { client.SetRootClient(nil) })

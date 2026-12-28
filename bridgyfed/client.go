@@ -1,6 +1,7 @@
 package bridgyfed
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/benpate/derp"
@@ -8,28 +9,33 @@ import (
 	"github.com/EmissarySocial/hannibal/streams"
 	"github.com/EmissarySocial/hannibal/vocab"
 	"github.com/benpate/remote/options"
+	"github.com/benpate/rosetta/compare"
 )
 
-// Client represents a Bridgy Fed "middleware" that takes
-// Bluesky-looking URIs and converts them into WebFinger URIs
-//
-// To work properly, this middleware MUST be installed ABOVE
-// the WebFinger middleware.
+// Client is a middleware that rewrites a Bluesky-looking URI into a WebFinger handle on Bridgy Fed.
+// It MUST be installed ABOVE the webfinger middleware.
 type Client struct {
 	hostname    string
 	innerClient streams.Client
 }
 
 // New returns a fully initialized Client
-func New(innerClient streams.Client, options ...ClientOption) streams.Client {
+func New(innerClient streams.Client, options ...ClientOption) Client {
 
 	result := Client{
-		innerClient: innerClient,
-		hostname:    "bsky.brid.gy",
+		hostname: "bsky.brid.gy",
 	}
 
+	// RULE: A nil pointer inside the interface counts as no inner client, because calling it would panic
+	if compare.NotNil(innerClient) {
+		result.innerClient = innerClient
+	}
+
+	// RULE: A nil option is skipped, because calling it would panic
 	for _, option := range options {
-		option(&result)
+		if option != nil {
+			option(&result)
+		}
 	}
 
 	return result
@@ -49,10 +55,11 @@ func (client Client) Load(id string, loadOptions ...any) (streams.Document, erro
 	if looksLikeBluesky, bridgyHandle := client.looksLikeBluesky(id); looksLikeBluesky {
 
 		// Inject the only Accept header that Bridgy Fed likes.
-		loadOptions = append(loadOptions, options.Accept(vocab.ContentTypeActivityPub))
+		// RULE: The options belong to the caller, so the header is added to a copy
+		bridgyOptions := slices.Concat(loadOptions, []any{options.Accept(vocab.ContentTypeActivityPub)})
 
 		// Try to look up the username via the inner client.
-		if result, err := client.innerClient.Load(bridgyHandle, loadOptions...); err == nil {
+		if result, err := client.innerClient.Load(bridgyHandle, bridgyOptions...); err == nil {
 			return result, nil
 		}
 

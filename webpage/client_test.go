@@ -108,7 +108,7 @@ func atom(title string, home string) string {
 }
 
 // newStack builds the wedge over a real ActivityPub client that reads feeds
-func newStack(options ...activitypub.ClientOption) *Client {
+func newStack(options ...activitypub.ClientOption) Client {
 	options = append([]activitypub.ClientOption{
 		activitypub.WithAllowPrivateIPs(true),
 		activitypub.WithFallback(feed.Fallback),

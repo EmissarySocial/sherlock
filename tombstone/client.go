@@ -7,6 +7,7 @@ import (
 	"github.com/EmissarySocial/hannibal/streams"
 	"github.com/EmissarySocial/hannibal/vocab"
 	"github.com/benpate/derp"
+	"github.com/benpate/rosetta/compare"
 )
 
 // Client wraps an inner streams.Client, substituting a Tombstone document when
@@ -16,11 +17,13 @@ type Client struct {
 }
 
 // New returns a fully initialized Client object
-func New(innerClient streams.Client) *Client {
+func New(innerClient streams.Client) Client {
 
-	// Create a default client
-	result := &Client{
-		innerClient: innerClient,
+	result := Client{}
+
+	// RULE: A nil pointer inside the interface counts as no inner client, because calling it would panic
+	if compare.NotNil(innerClient) {
+		result.innerClient = innerClient
 	}
 
 	// Default our child's "RootClient" to our current value.
@@ -38,14 +41,14 @@ func New(innerClient streams.Client) *Client {
  ******************************************/
 
 // SetRootClient applies a "top level" client (which is needed by some hannibal client implementations)
-func (client *Client) SetRootClient(rootClient streams.Client) {
+func (client Client) SetRootClient(rootClient streams.Client) {
 	if client.innerClient != nil {
 		client.innerClient.SetRootClient(rootClient)
 	}
 }
 
 // Load retrieves a URL from the cache/interweb, returning it as a streams.Document
-func (client *Client) Load(url string, options ...any) (streams.Document, error) {
+func (client Client) Load(url string, options ...any) (streams.Document, error) {
 
 	const location = "tombstone.Client.Load"
 
@@ -83,7 +86,7 @@ func (client *Client) Load(url string, options ...any) (streams.Document, error)
 }
 
 // Save forwards a document to the inner client's cache.
-func (client *Client) Save(document streams.Document) error {
+func (client Client) Save(document streams.Document) error {
 
 	const location = "tombstone.Client.Save"
 
@@ -95,7 +98,7 @@ func (client *Client) Save(document streams.Document) error {
 }
 
 // Delete removes a single document from the cache
-func (client *Client) Delete(url string) error {
+func (client Client) Delete(url string) error {
 
 	const location = "tombstone.Client.Delete"
 

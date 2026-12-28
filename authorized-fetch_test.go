@@ -1,12 +1,15 @@
 package sherlock
 
 import (
+	"crypto"
+	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/rsa"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
+	"github.com/benpate/derp"
 	"github.com/benpate/remote"
 	"github.com/stretchr/testify/require"
 )
@@ -15,22 +18,31 @@ func TestAuthorizedFetch_MissingPublicKey(t *testing.T) {
 	privateKey, err := rsa.GenerateKey(rand.Reader, 2048)
 	require.Nil(t, err)
 
-	// No publicKeyID -> empty option (no ModifyRequest hook)
-	option := AuthorizedFetch("", privateKey)
-	require.Nil(t, option.ModifyRequest)
+	// RULE: A 4xx, because a cache may remember a 5xx against the URL that was never asked
+	_, err = AuthorizedFetch("", privateKey)
+	require.True(t, derp.IsBadRequest(err), "%v", err)
 }
 
 func TestAuthorizedFetch_MissingPrivateKey(t *testing.T) {
-	// No privateKey -> empty option (no ModifyRequest hook)
-	option := AuthorizedFetch("https://example.com/actor#key", nil)
-	require.Nil(t, option.ModifyRequest)
+
+	do := func(name string, privateKey crypto.PrivateKey) {
+		t.Run(name, func(t *testing.T) {
+			_, err := AuthorizedFetch("https://example.com/actor#key", privateKey)
+			require.True(t, derp.IsBadRequest(err), "%v", err)
+		})
+	}
+
+	do("nil", nil)
+	do("nil *rsa.PrivateKey", (*rsa.PrivateKey)(nil))
+	do("nil ed25519.PrivateKey", ed25519.PrivateKey(nil))
 }
 
 func TestAuthorizedFetch_Valid(t *testing.T) {
 	privateKey, err := rsa.GenerateKey(rand.Reader, 2048)
 	require.Nil(t, err)
 
-	option := AuthorizedFetch("https://example.com/actor#key", privateKey)
+	option, err := AuthorizedFetch("https://example.com/actor#key", privateKey)
+	require.NoError(t, err)
 	require.NotNil(t, option.ModifyRequest)
 
 	// The hook should sign the request and return nil (meaning "send it normally").
@@ -57,11 +69,22 @@ func TestAuthorizedFetch_CannotSign(t *testing.T) {
 	}))
 	defer server.Close()
 
-	// A string is not a key that hannibal can sign with
-	option := AuthorizedFetch("https://example.com/actor#key", "not a key")
+	do := func(name string, privateKey crypto.PrivateKey) {
+		t.Run(name, func(t *testing.T) {
 
-	err := remote.Get(server.URL).AllowPrivateIPs(true).With(option).Send()
+			option, err := AuthorizedFetch("https://example.com/actor#key", privateKey)
+			require.NoError(t, err)
 
-	require.Error(t, err)
-	require.Zero(t, received)
+			require.NotPanics(t, func() {
+				err = remote.Get(server.URL).AllowPrivateIPs(true).With(option).Send()
+			})
+
+			require.Error(t, err)
+			require.Zero(t, received)
+		})
+	}
+
+	do("a string is not a key", "not a key")
+	do("an empty RSA key", &rsa.PrivateKey{})
+	do("an empty Ed25519 key", ed25519.PrivateKey{})
 }

@@ -53,7 +53,14 @@ func (client *Client) fetch(url string, accept string, options []any) (fetchResp
 	// If we have a KeyPairFunc, then add the AuthorizedFetch option to the transaction.
 	if client.keyPairFunc != nil {
 		publicKeyID, privateKey := client.keyPairFunc()
-		authorizedFetch := sherlock.AuthorizedFetch(publicKeyID, privateKey)
+		authorizedFetch, err := sherlock.AuthorizedFetch(publicKeyID, privateKey)
+
+		// RULE: A Client that was asked to sign never sends an unsigned request
+		if err != nil {
+			unsent := fetchResponse{header: make(http.Header), finalURL: url}
+			return unsent, derp.Wrap(err, location, "Request refused, because there is no key to sign it", url)
+		}
+
 		remoteOptions = append(remoteOptions, authorizedFetch)
 	}
 

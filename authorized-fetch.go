@@ -7,24 +7,31 @@ import (
 	"github.com/EmissarySocial/hannibal/sigs"
 	"github.com/benpate/derp"
 	"github.com/benpate/remote"
-	"github.com/rs/zerolog/log"
+	"github.com/benpate/rosetta/compare"
 )
 
-// AuthorizedFetch is a remote.Option that signs all outbound requests according to the
-// ActivityPub "Authorized Fetch" convention: https://funfedi.dev/testing_tools/http_signatures/
-func AuthorizedFetch(publicKeyID string, privateKey crypto.PrivateKey) remote.Option {
+// AuthorizedFetch returns a remote.Option that signs each request according to the ActivityPub
+// "Authorized Fetch" convention, or an error when the key ID or the private key is missing.
+func AuthorizedFetch(publicKeyID string, privateKey crypto.PrivateKey) (remote.Option, error) {
 
+	const location = "sherlock.AuthorizedFetch"
+
+	// The convention is described at https://funfedi.dev/testing_tools/http_signatures/
+
+	// Both refusals are BadRequest, never a 5xx.  A cache may remember a 5xx against the URL, and a
+	// missing key says nothing about the server that was never asked.
+
+	// RULE: A signature must name its key
 	if publicKeyID == "" {
-		log.Info().Msg("AuthorizedFetch: No publicKeyID provided")
-		return remote.Option{}
+		return remote.Option{}, derp.BadRequest(location, "Public key ID is required")
 	}
 
-	if privateKey == nil {
-		log.Info().Msg("AuthorizedFetch: No privateKey provided")
-		return remote.Option{}
+	// RULE: A nil pointer inside the interface is not a key either
+	if compare.IsNil(privateKey) {
+		return remote.Option{}, derp.BadRequest(location, "Private key is required", "keyID: "+publicKeyID)
 	}
 
-	return remote.Option{
+	option := remote.Option{
 
 		// ModifyRequest is called after an http.Request has been generated, but before it is sent to the
 		// remote server. It can be used to modify the request, or to replace it entirely.
@@ -41,10 +48,13 @@ func AuthorizedFetch(publicKeyID string, privateKey crypto.PrivateKey) remote.Op
 
 			// RULE: A request that cannot be signed is never sent
 			if err := signer.Sign(request); err != nil {
-				return nil, derp.Wrap(err, "sherlock.AuthorizedFetch", "Request refused, because it cannot be signed", "keyID: "+publicKeyID)
+				return nil, derp.Wrap(err, location, "Request refused, because it cannot be signed", "keyID: "+publicKeyID)
 			}
 
 			return nil, nil
 		},
 	}
+
+	// Signed, sealed, delivered
+	return option, nil
 }

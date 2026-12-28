@@ -18,11 +18,14 @@ type config struct {
 func newConfig(options ...GetOption) config {
 
 	result := config{
-		MaxBodySize: DefaultMaxBodySize,
+		MaxResponseSize: DefaultMaxResponseSize,
 	}
 
+	// RULE: A nil option is skipped, because calling it would panic
 	for _, option := range options {
-		option(&result)
+		if option != nil {
+			option(&result)
+		}
 	}
 
 	// Mrs. Hudson keeps the rooms just so.

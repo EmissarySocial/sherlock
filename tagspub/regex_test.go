@@ -22,7 +22,7 @@ func TestIsHashtag(t *testing.T) {
 
 	do := func(input string, expectedMatch bool, expectedValue string) {
 
-		match, value := IsHashtag(input)
+		value, match := IsHashtag(input)
 
 		require.Equal(t, expectedMatch, match)
 		require.Equal(t, expectedValue, value)

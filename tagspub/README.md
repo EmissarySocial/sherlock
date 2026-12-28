@@ -8,6 +8,6 @@ A [Sherlock](../README.md) client middleware that resolves `#hashtag` identifier
 
 - **A rewrite attempt always falls back to the original id.** `Load`/`Delete` first try the `tag@tags.pub` handle; on any error they retry the inner client with the unmodified id, so a misfire never blocks a value a lower client could handle.
 
-- **`IsHashtag` requires a leading `#` and only `[a-zA-Z0-9_]`.** Dashes, dots, slashes, and colons are rejected; the returned tag has the `#` stripped. The quick byte-0 check before the regex is just an early-out, not a second rule.
+- **`IsHashtag` requires a leading `#` and only `[a-zA-Z0-9_]`.** Dashes, dots, slashes, and colons are rejected; the tag is returned with its `#` stripped, followed by TRUE. The quick byte-0 check before the regex is just an early-out, not a second rule.
 
 - **The default hostname is `tags.pub`; override with `WithHostname`.**

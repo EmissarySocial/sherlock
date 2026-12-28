@@ -9,9 +9,8 @@ import (
 	"github.com/EmissarySocial/sherlock/metadata"
 )
 
-// ExampleGet fetches a page and prints the extracted preview. The page is
-// served locally so the example is hermetic; real callers pass a public URL
-// and omit WithAllowPrivateIPs.
+// ExampleGet fetches a page and prints the extracted preview. The page is served locally; real
+// callers pass a public URL and omit WithAllowPrivateIPs.
 func ExampleGet() {
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -43,4 +42,32 @@ func ExampleGet() {
 	// The Adventure of Silver Blaze
 	// true
 	// The Strand
+}
+
+// ExampleLinks reads only a page's address and the feeds that it advertises.
+func ExampleLinks() {
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = fmt.Fprint(w, `<html><head>
+			<link rel="alternate" type="application/rss+xml" title="Posts" href="https://example.com/feed.xml">
+		</head></html>`)
+	}))
+	defer server.Close()
+
+	links, err := metadata.Links(context.Background(), server.URL,
+		metadata.WithAllowPrivateIPs(true), // httptest is loopback
+	)
+
+	if err != nil {
+		fmt.Println("error:", err)
+		return
+	}
+
+	for _, link := range links.Feeds {
+		fmt.Println(link.Title, link.URL)
+	}
+
+	// Output:
+	// Posts https://example.com/feed.xml
 }

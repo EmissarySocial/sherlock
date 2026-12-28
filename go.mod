@@ -3,12 +3,12 @@ module github.com/EmissarySocial/sherlock
 go 1.27.5
 
 require (
+	github.com/EmissarySocial/hannibal v0.60.0
 	github.com/benpate/derp v0.51.0
 	github.com/benpate/digit v0.18.0
-	github.com/EmissarySocial/hannibal v0.59.0
 	github.com/benpate/oembed v0.6.0
 	github.com/benpate/remote v0.33.0
-	github.com/benpate/rosetta v0.58.0
+	github.com/benpate/rosetta v0.59.0
 	github.com/benpate/uri v0.11.0
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/mmcdole/gofeed v1.7.0

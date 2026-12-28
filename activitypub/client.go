@@ -29,7 +29,7 @@ type Client struct {
 func New(options ...ClientOption) streams.Client {
 
 	result := Client{
-		userAgent: "Sherlock (https://github.com/benpate/sherlock)",
+		userAgent: "Sherlock (https://github.com/EmissarySocial/sherlock)",
 	}
 
 	for _, option := range options {

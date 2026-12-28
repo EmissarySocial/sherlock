@@ -50,7 +50,7 @@ func TestNew_Defaults(t *testing.T) {
 	// inner client.
 	client := New().(*Client)
 
-	require.Equal(t, "Sherlock (https://github.com/benpate/sherlock)", client.userAgent)
+	require.Equal(t, "Sherlock (https://github.com/EmissarySocial/sherlock)", client.userAgent)
 	require.Nil(t, client.innerClient)
 	require.Nil(t, client.keyPairFunc)
 }

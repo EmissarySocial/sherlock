@@ -11,9 +11,9 @@ import (
 
 	"github.com/EmissarySocial/hannibal/streams"
 	"github.com/EmissarySocial/hannibal/vocab"
+	"github.com/EmissarySocial/sherlock/feed"
 	"github.com/benpate/derp"
 	"github.com/benpate/remote"
-	"github.com/benpate/sherlock/feed"
 	"github.com/stretchr/testify/require"
 )
 

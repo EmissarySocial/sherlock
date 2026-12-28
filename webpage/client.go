@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"github.com/EmissarySocial/hannibal/streams"
+	"github.com/EmissarySocial/sherlock/metadata"
 	"github.com/benpate/derp"
 	"github.com/benpate/remote"
-	"github.com/benpate/sherlock/metadata"
 )
 
 // Client wraps an inner streams.Client. When the inner client cannot read a URL as a document, it
@@ -29,7 +29,7 @@ func New(innerClient streams.Client, options ...ClientOption) *Client {
 
 	result := &Client{
 		innerClient: innerClient,
-		userAgent:   "Sherlock (https://github.com/benpate/sherlock)",
+		userAgent:   "Sherlock (https://github.com/EmissarySocial/sherlock)",
 		timeout:     defaultTimeout,
 	}
 

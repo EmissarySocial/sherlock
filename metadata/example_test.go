@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 
-	"github.com/benpate/sherlock/metadata"
+	"github.com/EmissarySocial/sherlock/metadata"
 )
 
 // ExampleGet fetches a page and prints the extracted preview. The page is

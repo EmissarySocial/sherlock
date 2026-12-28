@@ -8,9 +8,9 @@ import (
 	"github.com/EmissarySocial/hannibal"
 	"github.com/EmissarySocial/hannibal/streams"
 	"github.com/EmissarySocial/hannibal/vocab"
+	"github.com/EmissarySocial/sherlock"
 	"github.com/benpate/derp"
 	"github.com/benpate/remote"
-	"github.com/benpate/sherlock"
 	"github.com/benpate/uri"
 )
 

@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/EmissarySocial/hannibal/streams"
-	"github.com/benpate/sherlock/activitypub"
-	"github.com/benpate/sherlock/feed"
+	"github.com/EmissarySocial/sherlock/activitypub"
+	"github.com/EmissarySocial/sherlock/feed"
 	"github.com/stretchr/testify/require"
 )
 

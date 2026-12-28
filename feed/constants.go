@@ -50,7 +50,7 @@ const maxPlayingTime = 1000 * time.Hour
 const acceptFeeds = "application/feed+json, application/atom+xml, application/rss+xml, application/xml;q=0.9, text/xml;q=0.9, */*;q=0.5"
 
 // defaultUserAgent identifies Fetch when the caller names no User-Agent.
-const defaultUserAgent = "Sherlock (https://github.com/benpate/sherlock)"
+const defaultUserAgent = "Sherlock (https://github.com/EmissarySocial/sherlock)"
 
 // codeNotAFeed is the error code of a body that is not a feed.
 const codeNotAFeed = http.StatusUnsupportedMediaType

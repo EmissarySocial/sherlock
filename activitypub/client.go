@@ -9,11 +9,8 @@ import (
 	"github.com/benpate/uri"
 )
 
-// Client represents a "middleware" that tries to load an
-// ActivityPub/ActivityStream document from the Interwebs.
-//
-// If the server does not respond with an ActvityPub content-type
-// then the request is forwarded to the inner client.
+// Client is a middleware that loads an ActivityPub document from its URL, and forwards the request to
+// its inner client, when it has one, if the server answers with anything else.
 type Client struct {
 	innerClient     streams.Client
 	keyPairFunc     KeyPairFunc
@@ -25,15 +22,19 @@ type Client struct {
 	fallbackSize    int64 // Largest response, in bytes, read for the fallback. Below one means maxResponseSize.
 }
 
-// New returns a fully initialized Client
-func New(options ...ClientOption) streams.Client {
+// New returns a fully initialized Client. It is a pointer because SetRootClient changes the Client,
+// and every layer above must share that change.
+func New(options ...ClientOption) *Client {
 
 	result := Client{
 		userAgent: "Sherlock (https://github.com/EmissarySocial/sherlock)",
 	}
 
+	// RULE: A nil option is skipped, because calling it would panic
 	for _, option := range options {
-		option(&result)
+		if option != nil {
+			option(&result)
+		}
 	}
 
 	return &result
@@ -44,6 +45,11 @@ func New(options ...ClientOption) streams.Client {
 func (client *Client) Load(id string, options ...any) (streams.Document, error) {
 
 	const location = "activitypub.Client.Load"
+
+	// RULE: A nil Client reports an error, and never panics
+	if client == nil {
+		return streams.NilDocument(), derp.Internal(location, "Client is nil", id)
+	}
 
 	// RULE: This must be a valid URL
 	if uri.NotValidURL(id) {
@@ -92,6 +98,12 @@ func (client *Client) Load(id string, options ...any) (streams.Document, error) 
 // Delete forwards a cache-delete to the inner client, or is a no-op when there
 // is no inner client.
 func (client *Client) Delete(id string) error {
+
+	// RULE: A nil Client reports an error, and never panics
+	if client == nil {
+		return derp.Internal("activitypub.Client.Delete", "Client is nil", id)
+	}
+
 	if client.innerClient == nil {
 		return nil
 	}
@@ -101,6 +113,12 @@ func (client *Client) Delete(id string) error {
 // Save forwards a document to the inner client's cache, or is a no-op when there
 // is no inner client.
 func (client *Client) Save(document streams.Document) error {
+
+	// RULE: A nil Client reports an error, and never panics
+	if client == nil {
+		return derp.Internal("activitypub.Client.Save", "Client is nil")
+	}
+
 	if client.innerClient == nil {
 		return nil
 	}
@@ -109,6 +127,12 @@ func (client *Client) Save(document streams.Document) error {
 
 // SetRootClient records the top-level client and propagates it to the inner client.
 func (client *Client) SetRootClient(rootClient streams.Client) {
+
+	// RULE: A nil Client has nowhere to record the root client
+	if client == nil {
+		return
+	}
+
 	client.rootClient = rootClient
 	if client.innerClient != nil {
 		client.innerClient.SetRootClient(rootClient)

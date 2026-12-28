@@ -48,7 +48,7 @@ func (c *fakeClient) SetRootClient(rootClient streams.Client) {
 func TestNew_Defaults(t *testing.T) {
 	// A Client built with no options still has the default User-Agent and no
 	// inner client.
-	client := New().(*Client)
+	client := New()
 
 	require.Equal(t, "Sherlock (https://github.com/EmissarySocial/sherlock)", client.userAgent)
 	require.Nil(t, client.innerClient)
@@ -62,7 +62,7 @@ func TestNew_WithOptions(t *testing.T) {
 		WithInnerClient(inner),
 		WithUserAgent("custom-agent/1.0"),
 		WithKeyPairFunc(func() (string, crypto.PrivateKey) { return "key-id", nil }),
-	).(*Client)
+	)
 
 	require.Equal(t, "custom-agent/1.0", client.userAgent)
 	require.Same(t, inner, client.innerClient)
@@ -122,7 +122,7 @@ func TestSetRootClient_NilInnerClient_RecordsRoot(t *testing.T) {
 	// with WithClient(rootClient); if the root were dropped here, those documents
 	// would fall back to a bare default client that cannot honor options such as
 	// AllowPrivateIPs.
-	client := New().(*Client)
+	client := New()
 	root := &fakeClient{}
 
 	require.NotPanics(t, func() { client.SetRootClient(root) })
@@ -131,7 +131,7 @@ func TestSetRootClient_NilInnerClient_RecordsRoot(t *testing.T) {
 
 func TestSetRootClient_ForwardsToInnerClient(t *testing.T) {
 	inner := &fakeClient{}
-	client := New(WithInnerClient(inner)).(*Client)
+	client := New(WithInnerClient(inner))
 	root := &fakeClient{}
 
 	client.SetRootClient(root)

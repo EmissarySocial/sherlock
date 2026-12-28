@@ -10,7 +10,7 @@ import (
 
 func TestClientIsWebfinger(t *testing.T) {
 
-	client := New(nil).(Client)
+	client := New(nil)
 
 	do := func(original string, shouldBeWebFinger bool, expectedURI string) {
 

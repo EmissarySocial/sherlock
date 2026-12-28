@@ -11,8 +11,9 @@ import (
 func TestNilInnerClient(t *testing.T) {
 
 	for name, client := range map[string]streams.Client{
-		"New(nil)": New(nil),
-		"Client{}": Client{},
+		"New(nil)":       New(nil),
+		"New(nil *fake)": New((*fakeClient)(nil)),
+		"Client{}":       Client{},
 	} {
 		t.Run(name, func(t *testing.T) {
 			require.NotPanics(t, func() { client.SetRootClient(nil) })
@@ -23,4 +24,13 @@ func TestNilInnerClient(t *testing.T) {
 			require.Error(t, client.Delete("https://example.com/"))
 		})
 	}
+}
+
+// TestNew_NilOption confirms a nil option is skipped instead of panicking, and the others still apply
+func TestNew_NilOption(t *testing.T) {
+
+	require.NotPanics(t, func() {
+		client := New(&fakeClient{}, nil, WithAllowPrivateIPs(true), nil)
+		require.True(t, client.allowPrivateIPs)
+	})
 }

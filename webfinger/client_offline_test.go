@@ -39,7 +39,7 @@ func (c *fakeClient) SetRootClient(rootClient streams.Client) {
 // WebFinger handle" WITHOUT any network access: URLs, values with no "@", and
 // values that digit cannot parse into an account.
 func TestIsWebfinger_NonWebfingerInputs(t *testing.T) {
-	client := New(&fakeClient{}).(Client)
+	client := New(&fakeClient{})
 
 	do := func(input string) {
 		isWebfinger, out, err := client.isWebfinger(input)

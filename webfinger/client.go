@@ -1,6 +1,7 @@
 package webfinger
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/EmissarySocial/hannibal"
@@ -8,20 +9,32 @@ import (
 	"github.com/benpate/derp"
 	"github.com/benpate/digit"
 	"github.com/benpate/remote"
+	"github.com/benpate/rosetta/compare"
 )
 
-// Client implements a WebFinger "middleware" that identifies
-// Webfinger-looking URIs and converts them into
+// Client is a middleware that resolves a WebFinger handle, such as "@user@host", into an ActivityPub
+// URL for its inner client to load.
 type Client struct {
-	innerClient   streams.Client
-	remoteOptions []remote.Option
+	innerClient     streams.Client
+	allowPrivateIPs bool
+	remoteOptions   []remote.Option
 }
 
 // New returns a fully populated WebFinger client.
-func New(innerClient streams.Client, options ...remote.Option) streams.Client {
-	result := Client{
-		innerClient:   innerClient,
-		remoteOptions: options,
+func New(innerClient streams.Client, options ...ClientOption) Client {
+
+	result := Client{}
+
+	// RULE: A nil pointer inside the interface counts as no inner client, because calling it would panic
+	if compare.NotNil(innerClient) {
+		result.innerClient = innerClient
+	}
+
+	// RULE: A nil option is skipped, because calling it would panic
+	for _, option := range options {
+		if option != nil {
+			option(&result)
+		}
 	}
 
 	return result
@@ -120,7 +133,7 @@ func (client Client) isWebfinger(uri string) (bool, string, error) {
 	}
 
 	// Cool. Try to load the Actor via WebFinger
-	response, err := digit.Lookup(uri, client.remoteOptions...)
+	response, err := digit.Lookup(uri, client.lookupOptions()...)
 
 	// Invalid response -> error. We knew what we were doing, your server just broke.
 	if err != nil {
@@ -135,4 +148,18 @@ func (client Client) isWebfinger(uri string) (bool, string, error) {
 	}
 
 	return false, uri, nil
+}
+
+// lookupOptions returns the options for one WebFinger lookup. The Client's own setting goes first,
+// so that a remote.Option from the caller can still change it.
+func (client Client) lookupOptions() []remote.Option {
+
+	allowPrivateIPs := remote.Option{
+		BeforeRequest: func(transaction *remote.Transaction) error {
+			transaction.AllowPrivateIPs(client.allowPrivateIPs)
+			return nil
+		},
+	}
+
+	return slices.Concat([]remote.Option{allowPrivateIPs}, client.remoteOptions)
 }

@@ -1,0 +1,72 @@
+package webfinger
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"github.com/benpate/remote"
+	"github.com/stretchr/testify/require"
+)
+
+// newWebfingerServer answers each WebFinger lookup with one ActivityPub link, and counts the lookups
+// that carry the X-Test header
+func newWebfingerServer(t *testing.T) (account string, stamped *atomic.Int32) {
+
+	t.Helper()
+	stamped = &atomic.Int32{}
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Test") != "" {
+			stamped.Add(1)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"subject":"acct:alice","links":[{"rel":"self","type":"application/activity+json","href":"https://example.com/alice"}]}`))
+	}))
+
+	t.Cleanup(server.Close)
+	return "@alice@" + strings.TrimPrefix(server.URL, "http://"), stamped
+}
+
+// TestWithAllowPrivateIPs confirms a loopback lookup is refused by default, and allowed by the option
+func TestWithAllowPrivateIPs(t *testing.T) {
+
+	account, _ := newWebfingerServer(t)
+
+	inner := &fakeClient{}
+	_, err := New(inner).Load(account)
+	require.Error(t, err)
+	require.Empty(t, inner.loadedIDs)
+
+	_, err = New(inner, WithAllowPrivateIPs(true)).Load(account)
+	require.NoError(t, err)
+	require.Equal(t, []string{"https://example.com/alice"}, inner.loadedIDs)
+}
+
+// TestWithRemoteOptions confirms every remote.Option reaches the lookup, across repeated options
+func TestWithRemoteOptions(t *testing.T) {
+
+	account, stamped := newWebfingerServer(t)
+
+	allowPrivateIPs := remote.Option{
+		BeforeRequest: func(transaction *remote.Transaction) error {
+			transaction.AllowPrivateIPs(true)
+			return nil
+		},
+	}
+
+	stamp := remote.Option{
+		BeforeRequest: func(transaction *remote.Transaction) error {
+			transaction.Header("X-Test", "reached")
+			return nil
+		},
+	}
+
+	client := New(&fakeClient{}, WithRemoteOptions(allowPrivateIPs), WithRemoteOptions(stamp))
+	_, err := client.Load(account)
+
+	require.NoError(t, err)
+	require.Positive(t, stamped.Load())
+}

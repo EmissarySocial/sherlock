@@ -26,6 +26,7 @@ if response.Outcome == feed.OutcomeUpdated {
 - **An item's id is minted, not read.** `Actor` writes each id as the actor's id, a `#`, and a hash of the item's GUID, link, or title and date. A feed controls only the input to the hash, so it cannot name a document on another host.
 - **`Parse` keeps a feed's first 400 items,** four times the `MaxItems` that `Actor` writes, which leaves room for the items `Actor` skips. A `<ttl>` is clamped to a year, and a playing time over 1000 hours reads as unknown, so neither overflows.
 - **A missing date stays missing.** Inventing one would re-date the item on every read.
+- **An image carries its size only when the feed states both sides.** The size comes from the Media RSS thumbnail or image content that names the same URL, or else from an `<img>` in the item's content, and `Actor` writes it as `width` and `height` on the image and on each attachment. Each side must be a whole number of pixels from 1 to 100,000. An iTunes image, an enclosure, and a JSON Feed image carry no size.
 - **Media RSS fills what the feed leaves out.** A `media:description` is the summary when there is no other, which is how YouTube describes a video, and a `media:thumbnail` is the artwork. A Flash file is never an attachment, since no browser plays one.
 - **Everything read is untrusted.** Content is sanitized, links are resolved and must be `http` or `https`, an author's email address is dropped, and a panic in the third-party parser comes back as an error.
 - **The package does not import hannibal.** `Actor` returns a plain map.

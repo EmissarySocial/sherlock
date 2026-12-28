@@ -149,7 +149,9 @@ func itemObject(item Item, id string, attributedTo map[string]any) map[string]an
 	setString(result, "updated", formatTime(item.Updated))
 
 	if item.ImageURL != "" {
-		result["image"] = imageObject(item.ImageURL)
+		image := imageObject(item.ImageURL)
+		setDimensions(image, item.ImageWidth, item.ImageHeight)
+		result["image"] = image
 	}
 
 	if item.Duration > 0 {
@@ -180,6 +182,7 @@ func attachments(enclosures []Enclosure) []any {
 		}
 
 		setString(attachment, "mediaType", enclosure.MediaType)
+		setDimensions(attachment, enclosure.Width, enclosure.Height)
 		result = append(result, attachment)
 	}
 
@@ -228,6 +231,17 @@ func imageObject(imageURL string) map[string]any {
 		"type": "Image",
 		"url":  imageURL,
 	}
+}
+
+// setDimensions writes an object's width and height in pixels, but only when it knows both.
+func setDimensions(object map[string]any, width int, height int) {
+
+	if (width < 1) || (height < 1) {
+		return
+	}
+
+	object["width"] = width
+	object["height"] = height
 }
 
 // formatTime writes a time as an RFC 3339 string in UTC, or an empty string for the zero time.

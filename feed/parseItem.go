@@ -47,6 +47,9 @@ func newItem(parsed *gofeed.Item, baseURL string) Item {
 		result.ImageURL = resolveURL(mediaThumbnail(parsed.Extensions), baseURL)
 	}
 
+	// The artwork's size, from whichever element of the feed names the same image
+	result.ImageWidth, result.ImageHeight = imageSize(parsed.Extensions, result.ContentHTML, result.ImageURL, baseURL)
+
 	// Playing time: iTunes, else Media RSS
 	if parsed.ITunesExt != nil {
 		result.Duration = playingTime(parsed.ITunesExt.Duration)
@@ -93,7 +96,7 @@ func enclosures(parsed *gofeed.Item, baseURL string) []Enclosure {
 	seen := make(map[string]struct{}, len(parsed.Enclosures))
 
 	// add appends one enclosure, skipping unusable and repeated URLs
-	add := func(rawURL string, mediaType string, length string) {
+	add := func(rawURL string, mediaType string, length string, width string, height string) {
 
 		absoluteURL := resolveURL(rawURL, baseURL)
 
@@ -119,21 +122,24 @@ func enclosures(parsed *gofeed.Item, baseURL string) []Enclosure {
 			size = 0
 		}
 
-		result = append(result, Enclosure{
+		enclosure := Enclosure{
 			URL:       absoluteURL,
 			MediaType: strings.ToLower(strings.TrimSpace(mediaType)),
 			Length:    size,
-		})
+		}
+
+		enclosure.Width, enclosure.Height = dimensions(width, height)
+		result = append(result, enclosure)
 	}
 
 	for _, enclosure := range parsed.Enclosures {
 		if enclosure != nil {
-			add(enclosure.URL, enclosure.Type, enclosure.Length)
+			add(enclosure.URL, enclosure.Type, enclosure.Length, "", "")
 		}
 	}
 
 	for _, content := range mediaElements(parsed.Extensions, "content") {
-		add(content.Attrs["url"], mediaContentType(content), content.Attrs["fileSize"])
+		add(content.Attrs["url"], mediaContentType(content), content.Attrs["fileSize"], content.Attrs["width"], content.Attrs["height"])
 	}
 
 	return result

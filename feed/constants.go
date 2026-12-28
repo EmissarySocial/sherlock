@@ -39,6 +39,10 @@ const maxParsedItems = 4 * MaxItems
 // maxTTL is the longest refresh interval that Parse reports
 const maxTTL = 365 * 24 * time.Hour
 
+// maxImageDimension is the largest width or height, in pixels, that Parse reports. A larger one
+// reads as unknown.
+const maxImageDimension = 100_000
+
 // maxPlayingTime is the longest playing time that Parse reports. A longer one reads as unknown.
 const maxPlayingTime = 1000 * time.Hour
 

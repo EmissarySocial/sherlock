@@ -43,6 +43,17 @@ func FuzzParse(f *testing.F) {
 			if (item.URL != "") && !strings.HasPrefix(item.URL, "http://") && !strings.HasPrefix(item.URL, "https://") {
 				t.Fatalf("item link %q is not a web link", item.URL)
 			}
+
+			// Property: an image's size is both sides or neither, and only for an image
+			requireUsableSize(t, item.ImageWidth, item.ImageHeight)
+
+			if (item.ImageURL == "") && (item.ImageWidth != 0) {
+				t.Fatal("an item without an image has an image size")
+			}
+
+			for _, enclosure := range item.Enclosures {
+				requireUsableSize(t, enclosure.Width, enclosure.Height)
+			}
 		}
 
 		actor := Actor(parsed, actorID)
@@ -78,6 +89,19 @@ func FuzzParse(f *testing.F) {
 			}
 		}
 	})
+}
+
+// requireUsableSize fails unless a width and height are both zero, or both within the size limit
+func requireUsableSize(t *testing.T, width int, height int) {
+	t.Helper()
+
+	if (width == 0) && (height == 0) {
+		return
+	}
+
+	if (width < 1) || (height < 1) || (width > maxImageDimension) || (height > maxImageDimension) {
+		t.Fatalf("size %d x %d is not usable", width, height)
+	}
 }
 
 // FuzzLinkHeader checks that no Link header can make linkHeader panic or return a link that

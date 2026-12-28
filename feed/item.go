@@ -15,5 +15,7 @@ type Item struct {
 	Categories  []string      // Categories and tags
 	Enclosures  []Enclosure   // Every attached media file
 	ImageURL    string        // Artwork for the item
+	ImageWidth  int           // Width of the artwork in pixels, when the feed gives both sides. Zero when absent.
+	ImageHeight int           // Height of the artwork in pixels, when the feed gives both sides. Zero when absent.
 	Duration    time.Duration // Playing time of an audio or video item. Zero when absent.
 }

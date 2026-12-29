@@ -2,6 +2,7 @@ package metadata
 
 import (
 	"io"
+	"math"
 	"net/http"
 
 	"github.com/benpate/remote"
@@ -24,10 +25,13 @@ func capBody(maxBytes int64) remote.Option {
 	return remote.Option{
 		AfterRequest: func(_ *remote.Transaction, response *http.Response) error {
 
-			// RULE: Read one byte past the cap so the caller can tell "exactly
-			// at the cap" from "truncated". newDocument trims the extra byte.
+			// RULE: Read one byte past the cap so the caller can tell "exactly at the cap" from
+			// "truncated". newDocument trims the extra byte. The largest cap has no byte past it, and
+			// adding one would wrap to a negative, which reads nothing at all.
+			limit := min(maxBytes, math.MaxInt64-1) + 1
+
 			response.Body = cappedBody{
-				Reader: io.LimitReader(response.Body, maxBytes+1),
+				Reader: io.LimitReader(response.Body, limit),
 				Closer: response.Body,
 			}
 			return nil

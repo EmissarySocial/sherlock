@@ -24,7 +24,7 @@ The dependency points from the client middleware (`webpage`) into this package a
 
 ## capBody reads one byte past the cap
 
-The extra byte is how `newDocument` distinguishes "exactly at the cap" from "truncated"; it trims the probe byte back off. Truncating (rather than remote's own `MaxResponseSize`, which errors) is what keeps the `<head>` of an oversized page extractable. `discoverAlternate` deliberately uses `MaxResponseSize` instead, because a truncated AS2 document cannot be parsed at all.
+The extra byte is how `newDocument` distinguishes "exactly at the cap" from "truncated"; it trims the probe byte back off. The limit is `min(maxBytes, math.MaxInt64-1) + 1`, because a plain `+1` wraps the largest cap to a negative, which reads an empty page and reports no error (`TestWithMaxResponseSize_Largest`). Truncating (rather than remote's own `MaxResponseSize`, which errors) is what keeps the `<head>` of an oversized page extractable. `discoverAlternate` deliberately uses `MaxResponseSize` instead, because a truncated AS2 document cannot be parsed at all.
 
 ## og:image and og:video sub-properties are positional
 

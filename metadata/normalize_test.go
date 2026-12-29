@@ -70,6 +70,7 @@ func TestJSONInt_BoundsRemoteNumbers(t *testing.T) {
 	// can declare a dimension far outside the int64 range. Converting one of
 	// those to int64 is implementation-defined, so jsonInt bounds the float.
 	require.Equal(t, 640, jsonInt(float64(640)))
+	require.Equal(t, maxDimension, jsonInt(float64(maxDimension)))
 	require.Equal(t, 0, jsonInt(1e300))
 	require.Equal(t, 0, jsonInt(-1e300))
 	require.Equal(t, 0, jsonInt(float64(maxDimension+1)))

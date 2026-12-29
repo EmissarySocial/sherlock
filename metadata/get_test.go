@@ -566,3 +566,61 @@ func TestMetadata_OEmbedEmbedHalfHoldsWhenWeAlreadyHaveOne(t *testing.T) {
 	require.Equal(t, "https://og.example.com/player", m.Embed.IframeURL)
 	require.Equal(t, "Race", m.Title) // not "oEmbed Title"
 }
+
+// TestExtract_OEmbedGate confirms the oEmbed endpoint is called only when it could still add something
+func TestExtract_OEmbedGate(t *testing.T) {
+
+	// The ActivityStreams alternate supplies an author, which no tag in the page can, so everything
+	// oEmbed might add but an embed is already known
+	do := func(name string, inPageTags string, expected int32) {
+		t.Run(name, func(t *testing.T) {
+
+			var calls atomic.Int32
+
+			mux := http.NewServeMux()
+			server := httptest.NewServer(mux)
+			t.Cleanup(server.Close)
+
+			mux.HandleFunc("/page", func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "text/html")
+				_, _ = fmt.Fprintf(w, `<html><head>
+					<link rel="alternate" type="application/activity+json" href="/object">
+					<link rel="alternate" type="application/json+oembed" href="/oembed">
+					<meta property="og:site_name" content="The Strand">
+					%s
+				</head></html>`, inPageTags)
+			})
+
+			mux.HandleFunc("/object", func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/activity+json")
+				_, _ = fmt.Fprint(w, `{"type":"Article","name":"Silver Blaze","image":"/horse.jpg","attributedTo":{"name":"Watson"}}`)
+			})
+
+			mux.HandleFunc("/oembed", func(w http.ResponseWriter, _ *http.Request) {
+				calls.Add(1)
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = fmt.Fprint(w, `{"version":"1.0","type":"link"}`)
+			})
+
+			fetchMetadata(t, server.URL+"/page")
+			require.Equal(t, expected, calls.Load())
+		})
+	}
+
+	do("nothing to add", ``, 0)
+	do("signs of an embed, and none found", `<meta property="og:type" content="video.other">`, 1)
+	do("an embed already found", `<meta property="og:video" content="https://og.example.com/player">`, 0)
+}
+
+// TestExtract_IconBackfill confirms the page's icon completes a provider that has none of its own
+func TestExtract_IconBackfill(t *testing.T) {
+
+	server := serveHTML(`<html><head>
+		<meta property="og:site_name" content="The Strand">
+		<link rel="icon" href="/favicon.ico">
+	</head></html>`)
+	t.Cleanup(server.Close)
+
+	preview := fetchMetadata(t, server.URL)
+	require.Equal(t, &Provider{Name: "The Strand", IconURL: server.URL + "/favicon.ico"}, preview.Provider)
+}

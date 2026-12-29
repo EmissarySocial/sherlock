@@ -100,6 +100,8 @@ func TestHasRelation(t *testing.T) {
 func TestLinkHeaderTargets(t *testing.T) {
 	require.Equal(t, []string{"https://a.example/", "/b"}, linkHeaderTargets([]string{`<https://a.example/>; rel="hub", </b>; type="x"; rel=hub`}, "hub"))
 	require.Empty(t, linkHeaderTargets([]string{`https://a.example/; rel="hub"`, `<https://a.example/>`, `<x>; rel="self"`, `;;,,==`, ``}, "hub"))
+	require.Empty(t, linkHeaderTargets([]string{`<https://a.example/; rel="hub"`, `https://a.example/>; rel="hub"`}, "hub"))
+	require.Empty(t, linkHeaderTargets([]string{`<https://a.example/>; title="hub"`, `<https://a.example/>; hub`}, "hub"))
 	require.Empty(t, linkHeaderTargets(nil, "hub"))
 }
 

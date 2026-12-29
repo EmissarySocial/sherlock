@@ -72,3 +72,28 @@ func TestMerge_BlankCardIsValid(t *testing.T) {
 	require.Empty(t, m.Title)
 	require.Nil(t, m.Thumbnail)
 }
+
+// TestValidThumbnail_SmallestEdge confirms the smallest edge is accepted, and one pixel less is not
+func TestValidThumbnail_SmallestEdge(t *testing.T) {
+
+	do := func(width int, height int, expected bool) {
+		t.Helper()
+		thumbnail := null.NewObject(Thumbnail{URL: "https://example.com/a.jpg", Width: width, Height: height})
+		require.Equal(t, expected, validThumbnail(thumbnail), "%d x %d", width, height)
+	}
+
+	do(minimumThumbnailEdge, minimumThumbnailEdge, true)
+	do(minimumThumbnailEdge-1, minimumThumbnailEdge, false)
+	do(minimumThumbnailEdge, minimumThumbnailEdge-1, false)
+	do(1, 0, false)
+	do(0, 1, false)
+	do(0, 0, true)
+}
+
+// TestLooksLikeURL confirms a name is mistaken for a URL only when it has both a scheme and a host
+func TestLooksLikeURL(t *testing.T) {
+	require.True(t, looksLikeURL("https://example.com/watson"))
+	require.False(t, looksLikeURL("Dr: Watson"))
+	require.False(t, looksLikeURL("//example.com"))
+	require.False(t, looksLikeURL("Watson"))
+}

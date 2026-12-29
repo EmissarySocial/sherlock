@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/benpate/remote"
 	"github.com/stretchr/testify/require"
 )
 
@@ -134,6 +135,32 @@ func TestNewDocument_SSRFGuardBlocksLoopback(t *testing.T) {
 
 	_, err := newDocument(context.Background(), config, server.URL)
 	require.Error(t, err)
+}
+
+// TestNewDocument_Redirect confirms a page's links belong to the URL that answered
+func TestNewDocument_Redirect(t *testing.T) {
+
+	mux := http.NewServeMux()
+	mux.Handle("/old", http.RedirectHandler("/new/page", http.StatusFound))
+	mux.HandleFunc("/new/page", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte(`<html><head><link rel="alternate" type="application/rss+xml" href="feed.xml"></head></html>`))
+	})
+
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+
+	links, err := Links(t.Context(), server.URL+"/old", WithAllowPrivateIPs(true))
+	require.NoError(t, err)
+	require.Equal(t, server.URL+"/old", links.RequestURL)
+	require.Equal(t, server.URL+"/new/page", links.FinalURL)
+	require.Len(t, links.Feeds, 1)
+	require.Equal(t, server.URL+"/new/feed.xml", links.Feeds[0].URL)
+}
+
+// TestFinalURL_NoResponse confirms a transaction with no response reports the requested URL
+func TestFinalURL_NoResponse(t *testing.T) {
+	require.Equal(t, "https://example.com/a", finalURL(remote.Get("https://example.com/a"), "https://example.com/a"))
 }
 
 func TestNewDocument_GarbageHTML(t *testing.T) {

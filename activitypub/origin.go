@@ -55,8 +55,7 @@ func (client *Client) fetch(url string, accept string, options []any) (fetchResp
 
 	// If we have a KeyPairFunc, then add the AuthorizedFetch option to the transaction.
 	if client.keyPairFunc != nil {
-		publicKeyID, privateKey := client.keyPairFunc()
-		authorizedFetch, err := sherlock.AuthorizedFetch(publicKeyID, privateKey)
+		authorizedFetch, err := client.authorizedFetch()
 
 		// RULE: A Client that was asked to sign never sends an unsigned request
 		if err != nil {
@@ -103,6 +102,22 @@ func (client *Client) fetch(url string, accept string, options []any) (fetchResp
 	}
 
 	return response, nil
+}
+
+// authorizedFetch returns the option that signs one request, using the key from the KeyPairFunc.
+func (client *Client) authorizedFetch() (remote.Option, error) {
+
+	const location = "activitypub.Client.authorizedFetch"
+
+	publicKeyID, privateKey, err := client.keyPairFunc()
+
+	// RULE: Always a BadRequest, whatever code the function gave.  A 404, a 410, or a 5xx would read
+	// as the answer of a server that was never asked.
+	if err != nil {
+		return remote.Option{}, derp.Wrap(err, location, "Loading signing key", "keyID: "+publicKeyID, derp.WithBadRequest())
+	}
+
+	return sherlock.AuthorizedFetch(publicKeyID, privateKey)
 }
 
 // newFetchResponse describes the answer to a transaction that has been sent.

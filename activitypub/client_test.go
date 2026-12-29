@@ -61,7 +61,7 @@ func TestNew_WithOptions(t *testing.T) {
 	client := New(
 		WithInnerClient(inner),
 		WithUserAgent("custom-agent/1.0"),
-		WithKeyPairFunc(func() (string, crypto.PrivateKey) { return "key-id", nil }),
+		WithKeyPairFunc(func() (string, crypto.PrivateKey, error) { return "key-id", nil, nil }),
 	)
 
 	require.Equal(t, "custom-agent/1.0", client.userAgent)

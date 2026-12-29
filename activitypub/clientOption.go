@@ -33,7 +33,7 @@ func WithUserAgent(userAgent string) ClientOption {
 }
 
 // WithKeyPairFunc sets the KeyPairFunc that supplies the key for signing each request.
-// A request is refused, and never sent unsigned, when the function returns no key.
+// A request is refused, and never sent unsigned, when the function returns an error or no key.
 func WithKeyPairFunc(fn KeyPairFunc) ClientOption {
 	return func(client *Client) {
 		client.keyPairFunc = fn

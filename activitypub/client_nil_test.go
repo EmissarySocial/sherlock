@@ -4,6 +4,7 @@ import (
 	"crypto"
 	"crypto/rand"
 	"crypto/rsa"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -67,7 +68,7 @@ func TestLoad_MissingKeyIsNeverSentUnsigned(t *testing.T) {
 
 			client := New(
 				WithAllowPrivateIPs(true),
-				WithKeyPairFunc(func() (string, crypto.PrivateKey) { return keyID, privateKey }),
+				WithKeyPairFunc(func() (string, crypto.PrivateKey, error) { return keyID, privateKey, nil }),
 			)
 
 			document, err := client.Load(server.URL)
@@ -101,7 +102,7 @@ func TestLoad_UnsignedRequestStopsBeforeTheInnerClient(t *testing.T) {
 			client := New(
 				WithInnerClient(inner),
 				WithAllowPrivateIPs(true),
-				WithKeyPairFunc(func() (string, crypto.PrivateKey) { return keyID, privateKey }),
+				WithKeyPairFunc(func() (string, crypto.PrivateKey, error) { return keyID, privateKey, nil }),
 			)
 
 			document, err := client.Load(server.URL)
@@ -116,6 +117,55 @@ func TestLoad_UnsignedRequestStopsBeforeTheInnerClient(t *testing.T) {
 	do("no key ID", "", "a key")
 	do("no private key", "https://example.com/actor#key", nil)
 	do("a key that cannot sign", "https://example.com/actor#key", "a key")
+}
+
+// TestLoad_KeyPairFuncError confirms an error from the KeyPairFunc refuses the request, says why, and
+// never passes for an answer from the remote server
+func TestLoad_KeyPairFuncError(t *testing.T) {
+
+	var received atomic.Int32
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		received.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(server.Close)
+
+	usableKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	require.NoError(t, err)
+
+	do := func(name string, privateKey crypto.PrivateKey, cause error) {
+		t.Run(name, func(t *testing.T) {
+
+			inner := &fakeClient{}
+			client := New(
+				WithInnerClient(inner),
+				WithAllowPrivateIPs(true),
+				WithKeyPairFunc(func() (string, crypto.PrivateKey, error) {
+					return "https://example.com/actor#key", privateKey, cause
+				}),
+			)
+
+			document, err := client.Load(server.URL)
+			require.Equal(t, http.StatusBadRequest, derp.ErrorCode(err), "%v", err)
+			require.Equal(t, "Moriarty has the key", derp.RootMessage(err))
+			require.True(t, document.IsNil())
+			require.Empty(t, inner.loadedID)
+			require.Zero(t, received.Load())
+		})
+	}
+
+	const message = "Moriarty has the key"
+
+	// Each of these means something else when it comes from the remote server
+	do("not found", nil, derp.NotFound("", message))
+	do("gone", nil, derp.Gone("", message))
+	do("too many requests", nil, derp.TooManyRequests("", message))
+	do("internal", nil, derp.Internal("", message))
+	do("no code", nil, errors.New(message))
+
+	// An error counts even when a usable key comes with it
+	do("a key and an error", usableKey, derp.Internal("", message))
 }
 
 // TestLoad_SignedRequestStillReachesTheInnerClient confirms that a signed request that the server
@@ -137,7 +187,7 @@ func TestLoad_SignedRequestStillReachesTheInnerClient(t *testing.T) {
 	client := New(
 		WithInnerClient(inner),
 		WithAllowPrivateIPs(true),
-		WithKeyPairFunc(func() (string, crypto.PrivateKey) { return "https://example.com/actor#key", privateKey }),
+		WithKeyPairFunc(func() (string, crypto.PrivateKey, error) { return "https://example.com/actor#key", privateKey, nil }),
 	)
 
 	_, err = client.Load(server.URL)

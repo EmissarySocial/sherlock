@@ -40,8 +40,8 @@ func New(options ...ClientOption) *Client {
 	return &result
 }
 
-// Load retrieves the ActivityPub document at the given URL, falling back to the
-// inner client when the URL is invalid or does not return ActivityPub content.
+// Load retrieves the ActivityPub document at the given URL, falling back to the inner client when the
+// URL is invalid or does not return ActivityPub content, but not when the request cannot be signed.
 func (client *Client) Load(id string, options ...any) (streams.Document, error) {
 
 	const location = "activitypub.Client.Load"
@@ -61,6 +61,11 @@ func (client *Client) Load(id string, options ...any) (streams.Document, error) 
 
 	// Send the transaction to the Interwebs.
 	response, err := client.fetch(id, vocab.ContentTypeActivityPub, options)
+
+	// RULE: A request that could not be signed goes no further.  The inner client might send it unsigned.
+	if response.unsigned {
+		return client.rejected(response), derp.Wrap(err, location, "Unable to load document.", id)
+	}
 
 	// RULE: An ActivityPub document is returned only when the host that served it may speak for
 	// its id.  A rejected document never falls through to the inner client.

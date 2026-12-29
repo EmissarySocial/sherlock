@@ -2,6 +2,8 @@ package activitypub
 
 import (
 	"crypto"
+	"crypto/rand"
+	"crypto/rsa"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -78,4 +80,68 @@ func TestLoad_MissingKeyIsNeverSentUnsigned(t *testing.T) {
 	do("no key", "", nil)
 	do("no key ID", "", "a key")
 	do("no private key", "https://example.com/actor#key", nil)
+}
+
+// TestLoad_UnsignedRequestStopsBeforeTheInnerClient confirms a request that could not be signed is
+// neither sent nor handed to an inner client, which might send it unsigned
+func TestLoad_UnsignedRequestStopsBeforeTheInnerClient(t *testing.T) {
+
+	var received atomic.Int32
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		received.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(server.Close)
+
+	do := func(name string, keyID string, privateKey crypto.PrivateKey) {
+		t.Run(name, func(t *testing.T) {
+
+			inner := &fakeClient{}
+			client := New(
+				WithInnerClient(inner),
+				WithAllowPrivateIPs(true),
+				WithKeyPairFunc(func() (string, crypto.PrivateKey) { return keyID, privateKey }),
+			)
+
+			document, err := client.Load(server.URL)
+			require.Equal(t, http.StatusBadRequest, derp.ErrorCode(err), "%v", err)
+			require.True(t, document.IsNil())
+			require.Empty(t, inner.loadedID)
+			require.Zero(t, received.Load())
+		})
+	}
+
+	do("no key", "", nil)
+	do("no key ID", "", "a key")
+	do("no private key", "https://example.com/actor#key", nil)
+	do("a key that cannot sign", "https://example.com/actor#key", "a key")
+}
+
+// TestLoad_SignedRequestStillReachesTheInnerClient confirms that a signed request that the server
+// refuses falls through as before
+func TestLoad_SignedRequestStillReachesTheInnerClient(t *testing.T) {
+
+	var signature atomic.Value
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		signature.Store(r.Header.Get("Signature"))
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	t.Cleanup(server.Close)
+
+	privateKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	require.NoError(t, err)
+
+	inner := &fakeClient{}
+	client := New(
+		WithInnerClient(inner),
+		WithAllowPrivateIPs(true),
+		WithKeyPairFunc(func() (string, crypto.PrivateKey) { return "https://example.com/actor#key", privateKey }),
+	)
+
+	_, err = client.Load(server.URL)
+	require.NoError(t, err)
+	require.Equal(t, server.URL, inner.loadedID)
+	require.NotEmpty(t, signature.Load())
 }

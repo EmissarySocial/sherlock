@@ -30,6 +30,7 @@ type fetchResponse struct {
 	finalURL      string         // The URL that answered, after any redirects
 	httpResponse  *http.Response // The response itself, with its body already read. Nil when none arrived.
 	isActivityPub bool           // TRUE if the response declared an ActivityPub content type
+	unsigned      bool           // TRUE if the request was never sent, because it could not be signed
 }
 
 // fetch sends one GET that prefers the given content type, signed when a KeyPairFunc is configured.
@@ -50,6 +51,8 @@ func (client *Client) fetch(url string, accept string, options []any) (fetchResp
 		remoteOptions = append([]remote.Option{option}, remoteOptions...)
 	}
 
+	unsigned := false
+
 	// If we have a KeyPairFunc, then add the AuthorizedFetch option to the transaction.
 	if client.keyPairFunc != nil {
 		publicKeyID, privateKey := client.keyPairFunc()
@@ -57,8 +60,16 @@ func (client *Client) fetch(url string, accept string, options []any) (fetchResp
 
 		// RULE: A Client that was asked to sign never sends an unsigned request
 		if err != nil {
-			unsent := fetchResponse{header: make(http.Header), finalURL: url}
+			unsent := fetchResponse{header: make(http.Header), finalURL: url, unsigned: true}
 			return unsent, derp.Wrap(err, location, "Request refused, because there is no key to sign it", url)
+		}
+
+		// Record a signature that fails, so that Load can tell it from a server that did not answer
+		sign := authorizedFetch.ModifyRequest
+		authorizedFetch.ModifyRequest = func(txn *remote.Transaction, request *http.Request) (*http.Response, error) {
+			response, err := sign(txn, request)
+			unsigned = (err != nil)
+			return response, err
 		}
 
 		remoteOptions = append(remoteOptions, authorizedFetch)
@@ -77,7 +88,9 @@ func (client *Client) fetch(url string, accept string, options []any) (fetchResp
 	// NOTE: The response is described even when the request failed, so that a caller can pass its
 	// headers on.  It must be read after Send, never before.
 	if err := txn.Send(); err != nil {
-		return newFetchResponse(txn, url, raw), err
+		response := newFetchResponse(txn, url, raw)
+		response.unsigned = unsigned
+		return response, err
 	}
 
 	response := newFetchResponse(txn, url, raw)

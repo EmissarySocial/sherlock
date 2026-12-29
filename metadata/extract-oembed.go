@@ -80,7 +80,7 @@ func extractOEmbed(ctx context.Context, config config, doc *document) partial {
 	client := oembed.NewClient(
 		oembed.WithUserAgent(config.UserAgent),
 		oembed.WithAllowPrivateIPs(config.AllowPrivateIPs),
-		oembed.WithMaxBodySize(config.maxResponseSize()),
+		oembed.WithMaxResponseSize(config.maxResponseSize()),
 		oembed.WithRemoteOptions(config.RemoteOptions...),
 	)
 

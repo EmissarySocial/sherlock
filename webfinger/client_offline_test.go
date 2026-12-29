@@ -84,3 +84,26 @@ func TestSaveAndSetRootClient_ForwardToInner(t *testing.T) {
 	client.SetRootClient(&fakeClient{})
 	require.True(t, inner.rootSet)
 }
+
+// TestLoad_OnlyASelfLinkToActivityPubIsFollowed confirms a link needs both the relation and the media type
+func TestLoad_OnlyASelfLinkToActivityPubIsFollowed(t *testing.T) {
+
+	const page = `{"rel":"self","type":"text/html","href":"https://example.com/page"}`
+	const alternate = `{"rel":"alternate","type":"application/activity+json","href":"https://example.com/other"}`
+
+	inner := &fakeClient{}
+	client := New(inner, WithAllowPrivateIPs(true))
+
+	// Neither link alone names the actor, so the handle is forwarded as it was
+	account, _ := newWebfingerServer(t, page+","+alternate)
+	_, err := client.Load(account)
+	require.NoError(t, err)
+	require.Equal(t, []string{account}, inner.loadedIDs)
+
+	// The link that has both is found behind them
+	inner.loadedIDs = nil
+	account, _ = newWebfingerServer(t, page+","+alternate+","+aliceLink)
+	_, err = client.Load(account)
+	require.NoError(t, err)
+	require.Equal(t, []string{"https://example.com/alice"}, inner.loadedIDs)
+}

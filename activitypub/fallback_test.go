@@ -362,6 +362,7 @@ func TestLoad_NonActivityPubAnswerIsABadGateway(t *testing.T) {
 			require.ErrorAs(t, err, &httpError)
 			require.Contains(t, httpError.Message, want)
 			require.True(t, utf8.ValidString(httpError.Message))
+			require.Equal(t, server.url("/page"), httpError.Request.URL, "the report names what was asked for")
 		})
 	}
 
@@ -369,6 +370,14 @@ func TestLoad_NonActivityPubAnswerIsABadGateway(t *testing.T) {
 	check("plain text", "text/plain", "Server answered text/plain,")
 	check("a long header is cut short", "text/"+strings.Repeat("x", 500), "Server answered text/"+strings.Repeat("x", contentTypeMaxLength-5)+",")
 	check("a header cut inside a character stays valid", "text/"+strings.Repeat("x", contentTypeMaxLength-6)+"é", "Server answered text/"+strings.Repeat("x", contentTypeMaxLength-6)+",")
+}
+
+// TestNotActivityPub_NoResponse confirms a missing response is reported, and does not panic.
+func TestNotActivityPub_NoResponse(t *testing.T) {
+	require.NotPanics(t, func() {
+		err := notActivityPub(fetchResponse{header: http.Header{}})
+		require.Equal(t, http.StatusBadGateway, derp.ErrorCode(err))
+	})
 }
 
 // TestFallback_OnlySuccessfulResponsesAreOffered confirms that a failed request never reaches

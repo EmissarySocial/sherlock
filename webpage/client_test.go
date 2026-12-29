@@ -10,6 +10,7 @@ import (
 	"github.com/EmissarySocial/hannibal/streams"
 	"github.com/EmissarySocial/sherlock/activitypub"
 	"github.com/EmissarySocial/sherlock/feed"
+	"github.com/EmissarySocial/sherlock/metadata"
 	"github.com/benpate/derp"
 	"github.com/stretchr/testify/require"
 )
@@ -255,6 +256,7 @@ func TestMayBeWebPage(t *testing.T) {
 
 	require.True(t, mayBeWebPage("https://example.com/", derp.BadGateway("", "")))
 	require.True(t, mayBeWebPage("http://example.com/", tooLarge(http.StatusOK)))
+	require.False(t, mayBeWebPage("http://example.com/", tooLarge(http.StatusMultipleChoices)))
 	require.False(t, mayBeWebPage("http://example.com/", tooLarge(http.StatusInternalServerError)))
 	require.False(t, mayBeWebPage("http://example.com/", derp.Internal("", "connection refused")))
 	require.False(t, mayBeWebPage("https://example.com/", derp.NotFound("", "")))
@@ -263,6 +265,22 @@ func TestMayBeWebPage(t *testing.T) {
 	require.False(t, mayBeWebPage("https://example.com/#x", derp.BadGateway("", "")))
 	require.False(t, mayBeWebPage("@a@example.com", derp.BadGateway("", "")))
 	require.False(t, mayBeWebPage("ftp://example.com/", derp.BadGateway("", "")))
+}
+
+// TestNamesPage confirms a feed's home may be the page as asked for, as it answered, or as it names itself
+func TestNamesPage(t *testing.T) {
+
+	links := metadata.PageLinks{
+		RequestURL:   "https://example.com/asked",
+		FinalURL:     "https://example.com/answered",
+		CanonicalURL: "https://example.com/canonical",
+	}
+
+	require.True(t, namesPage("https://example.com/asked", links))
+	require.True(t, namesPage("https://example.com/answered", links))
+	require.True(t, namesPage("https://example.com/canonical", links))
+	require.False(t, namesPage("https://example.com/", links))
+	require.False(t, namesPage("", links))
 }
 
 // tooLarge returns the 500 that remote reports for a body over its limit, carrying the response

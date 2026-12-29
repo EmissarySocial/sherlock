@@ -98,17 +98,26 @@ func TestUsesFallbackSize(t *testing.T) {
 // TestFallbackSize_ErrorKeepsTheCap confirms an error's body is never read under the raised cap
 func TestFallbackSize_ErrorKeepsTheCap(t *testing.T) {
 
-	server := newFallbackServer(t)
-	server.handle("/feed", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/rss+xml")
-		w.WriteHeader(http.StatusNotFound)
-		_, _ = w.Write([]byte(strings.Repeat("a", fallbackTestSize)))
-	})
-	client, fallback := toyClient(WithFallbackResponseSize(2 * streams.MaxResponseSize))
+	do := func(statusCode int) {
+		t.Run(http.StatusText(statusCode), func(t *testing.T) {
 
-	_, err := client.Load(server.url("/feed"))
+			server := newFallbackServer(t)
+			server.handle("/feed", func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/rss+xml")
+				w.WriteHeader(statusCode)
+				_, _ = w.Write([]byte(strings.Repeat("a", fallbackTestSize)))
+			})
+			client, fallback := toyClient(WithFallbackResponseSize(2 * streams.MaxResponseSize))
 
-	require.Error(t, err)
-	require.Equal(t, "Response body exceeds maximum size", derp.RootMessage(err))
-	require.Zero(t, fallback.count())
+			_, err := client.Load(server.url("/feed"))
+
+			require.Error(t, err)
+			require.Equal(t, "Response body exceeds maximum size", derp.RootMessage(err))
+			require.Zero(t, fallback.count())
+		})
+	}
+
+	// 300 is the first status past the successful ones
+	do(http.StatusMultipleChoices)
+	do(http.StatusNotFound)
 }

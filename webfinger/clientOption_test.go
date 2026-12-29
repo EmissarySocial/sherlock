@@ -11,9 +11,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// newWebfingerServer answers each WebFinger lookup with one ActivityPub link, and counts the lookups
+// aliceLink is the WebFinger link that names an account's ActivityPub URL
+const aliceLink = `{"rel":"self","type":"application/activity+json","href":"https://example.com/alice"}`
+
+// newWebfingerServer answers each WebFinger lookup with the given links, and counts the lookups
 // that carry the X-Test header
-func newWebfingerServer(t *testing.T) (account string, stamped *atomic.Int32) {
+func newWebfingerServer(t *testing.T, links string) (account string, stamped *atomic.Int32) {
 
 	t.Helper()
 	stamped = &atomic.Int32{}
@@ -23,7 +26,7 @@ func newWebfingerServer(t *testing.T) (account string, stamped *atomic.Int32) {
 			stamped.Add(1)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"subject":"acct:alice","links":[{"rel":"self","type":"application/activity+json","href":"https://example.com/alice"}]}`))
+		_, _ = w.Write([]byte(`{"subject":"acct:alice","links":[` + links + `]}`))
 	}))
 
 	t.Cleanup(server.Close)
@@ -33,7 +36,7 @@ func newWebfingerServer(t *testing.T) (account string, stamped *atomic.Int32) {
 // TestWithAllowPrivateIPs confirms a loopback lookup is refused by default, and allowed by the option
 func TestWithAllowPrivateIPs(t *testing.T) {
 
-	account, _ := newWebfingerServer(t)
+	account, _ := newWebfingerServer(t, aliceLink)
 
 	inner := &fakeClient{}
 	_, err := New(inner).Load(account)
@@ -48,7 +51,7 @@ func TestWithAllowPrivateIPs(t *testing.T) {
 // TestWithRemoteOptions confirms every remote.Option reaches the lookup, across repeated options
 func TestWithRemoteOptions(t *testing.T) {
 
-	account, stamped := newWebfingerServer(t)
+	account, stamped := newWebfingerServer(t, aliceLink)
 
 	allowPrivateIPs := remote.Option{
 		BeforeRequest: func(transaction *remote.Transaction) error {

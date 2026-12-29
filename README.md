@@ -109,7 +109,7 @@ Per-call options travel down the stack as `...any`, and the bottom layer keeps t
 
 ### Signing outbound requests
 
-`AuthorizedFetch` is a `remote.Option` that signs a request according to the ActivityPub [Authorized Fetch](https://funfedi.dev/testing_tools/http_signatures/) convention. The `activitypub` middleware applies it for you when given `WithKeyPairFunc`; use it directly for any other fetch that needs a signature. A missing key ID or private key is an error, so a request that should be signed is never sent unsigned.
+`AuthorizedFetch` is a `remote.Option` that signs a request according to the ActivityPub [Authorized Fetch](https://funfedi.dev/testing_tools/http_signatures/) convention. The `activitypub` middleware applies it for you when given `WithKeyPairFunc`; use it directly for any other fetch that needs a signature. A missing key ID or private key is an error, and a key that cannot sign fails the request with a 400, so a request that should be signed is never sent unsigned.
 
 ```go
 signature, err := sherlock.AuthorizedFetch(publicKeyID, privateKey)

@@ -79,7 +79,8 @@ func TestAuthorizedFetch_CannotSign(t *testing.T) {
 				err = remote.Get(server.URL).AllowPrivateIPs(true).With(option).Send()
 			})
 
-			require.Error(t, err)
+			// RULE: A 4xx, because the server that a cache would blame was never asked
+			require.True(t, derp.IsBadRequest(err), "%v", err)
 			require.Zero(t, received)
 		})
 	}

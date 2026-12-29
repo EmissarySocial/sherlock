@@ -18,8 +18,8 @@ func AuthorizedFetch(publicKeyID string, privateKey crypto.PrivateKey) (remote.O
 
 	// The convention is described at https://funfedi.dev/testing_tools/http_signatures/
 
-	// Both refusals are BadRequest, never a 5xx.  A cache may remember a 5xx against the URL, and a
-	// missing key says nothing about the server that was never asked.
+	// Every refusal is BadRequest, never a 5xx.  A cache may remember a 5xx against the URL, and an
+	// unusable key says nothing about the server that was never asked.
 
 	// RULE: A signature must name its key
 	if publicKeyID == "" {
@@ -48,7 +48,7 @@ func AuthorizedFetch(publicKeyID string, privateKey crypto.PrivateKey) (remote.O
 
 			// RULE: A request that cannot be signed is never sent
 			if err := signer.Sign(request); err != nil {
-				return nil, derp.Wrap(err, location, "Request refused, because it cannot be signed", "keyID: "+publicKeyID)
+				return nil, derp.Wrap(err, location, "Request refused, because it cannot be signed", "keyID: "+publicKeyID, derp.WithBadRequest())
 			}
 
 			return nil, nil

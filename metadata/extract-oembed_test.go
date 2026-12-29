@@ -84,3 +84,46 @@ func TestClassifyEmbed_BoundsProviderDimensions(t *testing.T) {
 	// A sane dimension still survives — this floor zeroes junk, not everything.
 	require.Equal(t, 480, sandbox.Object().Height)
 }
+
+// TestOEmbedPartial_Thumbnail confirms a photo is its own thumbnail, unless the provider names one
+func TestOEmbedPartial_Thumbnail(t *testing.T) {
+
+	const base = "https://example.com/page"
+
+	do := func(name string, response oembed.Response, expected Thumbnail) {
+		t.Run(name, func(t *testing.T) {
+			require.Equal(t, expected, oembedPartial(response, base, false).Thumbnail.Object())
+		})
+	}
+
+	photo := oembed.Response{Type: "photo", URL: "/photo.jpg", Width: 1200, Height: 800}
+	do("photo", photo, Thumbnail{URL: "https://example.com/photo.jpg", Width: 1200, Height: 800})
+
+	photo.ThumbnailURL, photo.ThumbnailWidth, photo.ThumbnailHeight = "/thumb.jpg", 300, 200
+	do("photo with a thumbnail", photo, Thumbnail{URL: "https://example.com/thumb.jpg", Width: 300, Height: 200})
+
+	do("photo with no usable URL", oembed.Response{Type: "photo", URL: "javascript:alert(1)"}, Thumbnail{})
+	do("not a photo", oembed.Response{Type: "link", URL: "/page", Width: 1200, Height: 800}, Thumbnail{})
+}
+
+// TestOEmbedPartial_Provider confirms either a name or a URL is enough to name a provider
+func TestOEmbedPartial_Provider(t *testing.T) {
+
+	const base = "https://example.com/page"
+
+	result := oembedPartial(oembed.Response{ProviderURL: "https://strand.example/"}, base, false)
+	require.Equal(t, Provider{URL: "https://strand.example/"}, result.Provider.Object())
+
+	result = oembedPartial(oembed.Response{ProviderName: "The Strand"}, base, false)
+	require.Equal(t, Provider{Name: "The Strand"}, result.Provider.Object())
+
+	require.True(t, oembedPartial(oembed.Response{}, base, false).Provider.IsNull())
+}
+
+// TestOEmbedKind confirms how each oEmbed type maps onto a kind
+func TestOEmbedKind(t *testing.T) {
+	require.True(t, oembedKind("").IsNull())
+	require.Equal(t, KindImage, oembedKind("photo").Object())
+	require.Equal(t, KindVideo, oembedKind("video").Object())
+	require.Equal(t, KindWebsite, oembedKind("rich").Object())
+}

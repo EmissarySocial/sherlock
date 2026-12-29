@@ -285,7 +285,40 @@ func TestRSSTTL_NegativeAndJunkAreIgnored(t *testing.T) {
 	}
 }
 
+// TestRSSTTL_ZeroFallsThrough confirms a <ttl> of zero says nothing, so the syndication module is read
+func TestRSSTTL_ZeroFallsThrough(t *testing.T) {
+
+	body := []byte(`<rss version="2.0" xmlns:sy="http://purl.org/rss/1.0/modules/syndication/"><channel><title>t</title>` +
+		`<ttl>0</ttl><sy:updatePeriod>daily</sy:updatePeriod><sy:updateFrequency>2</sy:updateFrequency></channel></rss>`)
+
+	feed, err := Parse(body, "https://example.com/feed")
+	require.NoError(t, err)
+	require.Equal(t, 12*time.Hour, feed.TTL)
+}
+
+// TestParse_ItemLinksResolveAgainstTheHomePage confirms an item's relative link belongs to the page
+// that the feed names, or to the feed's own URL when it names none
+func TestParse_ItemLinksResolveAgainstTheHomePage(t *testing.T) {
+
+	do := func(name string, home string, expected string) {
+		t.Run(name, func(t *testing.T) {
+			body := []byte(`<rss version="2.0"><channel><title>t</title>` + home +
+				`<item><title>First</title><link>/first</link></item></channel></rss>`)
+
+			feed, err := Parse(body, "https://feeds.example/rss")
+			require.NoError(t, err)
+			require.Len(t, feed.Items, 1)
+			require.Equal(t, expected, feed.Items[0].URL)
+		})
+	}
+
+	do("home page", `<link>https://blog.example/</link>`, "https://blog.example/first")
+	do("no home page", ``, "https://feeds.example/first")
+}
+
 func TestRSSTTL_LargeValueIsClamped(t *testing.T) {
+
+	require.Equal(t, 8760*time.Hour, maxTTL, "the longest interval is one year")
 
 	// 2147483647 minutes overflows a time.Duration when it is multiplied
 	for _, ttl := range []string{"2147483647", "600000"} {

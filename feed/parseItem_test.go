@@ -68,6 +68,18 @@ func TestMediaContentType(t *testing.T) {
 	require.Equal(t, "", mediaContentType(ext.Extension{}), "nil attributes read as empty")
 }
 
+// TestMediaDuration confirms content with no playing time does not hide a later one that has it
+func TestMediaDuration(t *testing.T) {
+
+	extensions := ext.Extensions{"media": {"content": {
+		{Attrs: map[string]string{"url": "https://example.com/poster.jpg"}},
+		{Attrs: map[string]string{"url": "https://example.com/a.mp4", "duration": "90"}},
+		{Attrs: map[string]string{"url": "https://example.com/b.mp4", "duration": "30"}},
+	}}}
+
+	require.Equal(t, 90*time.Second, mediaDuration(extensions))
+}
+
 func TestMediaHelpers_NilExtensions(t *testing.T) {
 	require.Empty(t, mediaElements(nil, "content"))
 	require.Empty(t, mediaThumbnail(nil))

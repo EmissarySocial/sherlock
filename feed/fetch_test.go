@@ -211,4 +211,7 @@ func TestNewFetchConfig(t *testing.T) {
 	config := newFetchConfig([]FetchOption{nil, WithMaxResponseSize(-1), WithAllowPrivateIPs(true)})
 	require.Equal(t, DefaultMaxResponseSize, config.maxResponseSize)
 	require.True(t, config.allowPrivateIPs)
+
+	// One byte is the smallest cap
+	require.Equal(t, int64(1), newFetchConfig([]FetchOption{WithMaxResponseSize(1)}).maxResponseSize)
 }

@@ -3,6 +3,7 @@ package feed
 import (
 	"testing"
 
+	ext "github.com/mmcdole/gofeed/extensions"
 	"github.com/stretchr/testify/require"
 )
 
@@ -125,6 +126,16 @@ func TestHTMLImageSize(t *testing.T) {
 	require.Equal(t, 4, width)
 	require.Equal(t, 3, height)
 
+	// Either order works, whichever of the two is read first
+	width, height = htmlImageSize(`<img src="https://example.com/a.jpg" width="4" height="3"><img src="https://example.com/a.jpg">`, imageURL)
+	require.Equal(t, 4, width)
+	require.Equal(t, 3, height)
+
+	// Another element that names the same URL is not an image
+	width, height = htmlImageSize(`<img src="https://example.com/b.jpg"><video src="https://example.com/a.jpg" width="40" height="30"></video>`, imageURL)
+	require.Zero(t, width)
+	require.Zero(t, height)
+
 	// Another image's size is not this image's
 	width, height = htmlImageSize(`<img src="https://example.com/b.jpg" width="40" height="30">`, imageURL)
 	require.Zero(t, width)
@@ -154,6 +165,21 @@ func TestDimensions(t *testing.T) {
 		require.Zero(t, width, "%q", pair)
 		require.Zero(t, height, "%q", pair)
 	}
+}
+
+// TestImageSize_LaterElementHasTheSize confirms an element with no size does not hide a later one that has it
+func TestImageSize_LaterElementHasTheSize(t *testing.T) {
+
+	const imageURL = "https://example.com/a.jpg"
+
+	extensions := ext.Extensions{"media": {"thumbnail": {
+		{Attrs: map[string]string{"url": imageURL}},
+		{Attrs: map[string]string{"url": imageURL, "width": "480", "height": "360"}},
+	}}}
+
+	width, height := imageSize(extensions, "", imageURL, "https://example.com/")
+	require.Equal(t, 480, width)
+	require.Equal(t, 360, height)
 }
 
 func TestImageSize_NoImage(t *testing.T) {

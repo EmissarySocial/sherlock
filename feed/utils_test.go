@@ -115,3 +115,21 @@ func TestWideToUTF8(t *testing.T) {
 	require.Empty(t, wideToUTF8([]byte{0xFF, 0xFE}))
 	require.NotPanics(t, func() { wideToUTF8([]byte{0xFF, 0xFE, 0x3C}) })
 }
+
+// TestWithoutXMLDeclaration confirms only a closed declaration that opens the document is removed
+func TestWithoutXMLDeclaration(t *testing.T) {
+
+	do := func(document string, expected string) {
+		t.Helper()
+		require.Equal(t, expected, string(withoutXMLDeclaration([]byte(document))), "%q", document)
+	}
+
+	do(`<?xml version="1.0" encoding="UTF-16"?><rss/>`, `<rss/>`)
+	do("  \n<?xml version=\"1.0\"?><rss/>", `<rss/>`)
+
+	// Documents that are returned as they were
+	do(`<rss/>`, `<rss/>`)
+	do(``, ``)
+	do(`text <?xml version="1.0"?><rss/>`, `text <?xml version="1.0"?><rss/>`)
+	do(`<?xml version="1.0"><rss/>`, `<?xml version="1.0"><rss/>`)
+}

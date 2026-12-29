@@ -214,3 +214,37 @@ func TestFormatTime(t *testing.T) {
 	zone := time.FixedZone("east", 3600)
 	require.Equal(t, "2026-01-02T02:04:05Z", formatTime(time.Date(2026, 1, 2, 3, 4, 5, 0, zone)))
 }
+
+// TestActor_ItemsCarryTheFeedsIcon confirms each item's embedded author has the feed's icon, when it has one
+func TestActor_ItemsCarryTheFeedsIcon(t *testing.T) {
+
+	const iconURL = "https://blog.example/icon.png"
+
+	attributedTo := attribution(Feed{IconURL: iconURL}, testActorID)
+	require.Equal(t, map[string]any{"type": "Image", "url": iconURL}, attributedTo["icon"])
+	require.NotContains(t, attribution(Feed{}, testActorID), "icon")
+}
+
+// TestItemObject_LeavesOutWhatIsMissing confirms an item writes no empty value for what it lacks
+func TestItemObject_LeavesOutWhatIsMissing(t *testing.T) {
+
+	object := itemObject(Item{Title: "Bare"}, "id", nil)
+
+	for _, key := range []string{"url", "summary", "content", "published", "updated", "image", "duration", "attachment", "tag"} {
+		require.NotContains(t, object, key)
+	}
+}
+
+// TestSetDimensions confirms a size is written only when both sides are at least one pixel
+func TestSetDimensions(t *testing.T) {
+
+	object := map[string]any{}
+	setDimensions(object, 1, 1)
+	require.Equal(t, map[string]any{"width": 1, "height": 1}, object)
+
+	for _, size := range [][2]int{{0, 1}, {1, 0}, {0, 0}, {-1, 1}, {1, -1}} {
+		object = map[string]any{}
+		setDimensions(object, size[0], size[1])
+		require.Empty(t, object, "%v", size)
+	}
+}

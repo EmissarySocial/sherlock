@@ -18,6 +18,8 @@ func FuzzDocumentID(f *testing.F) {
 	f.Add([]byte(`{"@id":"https://example.com/users/alice"}`))
 	f.Add([]byte(`{"id":"https://example.com/a","@id":"https://evil.com/b"}`))
 	f.Add([]byte(`{"id":""}`))
+	f.Add([]byte(`{"id":"","@id":"https://evil.com/b"}`))
+	f.Add([]byte(`{"id":null,"@id":"https://evil.com/b"}`))
 	f.Add([]byte(`{"id":42}`))
 	f.Add([]byte(`{"id":["https://example.com/a"]}`))
 	f.Add([]byte(`{"id":"https://example.com/a<!-- -->"}`))
@@ -35,8 +37,14 @@ func FuzzDocumentID(f *testing.F) {
 
 		id, err := documentID(body)
 
-		// A rejected or absent id is always safe
-		if (err != nil) || (id == "") {
+		// A rejected id is always safe
+		if err != nil {
+			return
+		}
+
+		// RULE: A document that claims no id must not report one to its callers
+		if id == "" {
+			require.Empty(t, streams.NewDocument(body).ID(), "missed an id that Document.ID reports")
 			return
 		}
 

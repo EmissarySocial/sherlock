@@ -62,6 +62,31 @@ func TestTrusted_ForeignCopyIsReplacedByTheOriginal(t *testing.T) {
 	require.Equal(t, 1, server.requests("/actor"))
 }
 
+// TestTrusted_EmptyIDDoesNotHideAnAlternate confirms that an empty "id" is not accepted as a document
+// that claims nothing when its "@id" names another host.
+func TestTrusted_EmptyIDDoesNotHideAnAlternate(t *testing.T) {
+
+	server := newOriginServer(t)
+	server.serve("/actor", server.document(server.victimURL("/actor"), "PEM-GENUINE"))
+
+	forged := server.document("", "PEM-ATTACKER")
+	forged[vocab.PropertyID_Alternate] = server.victimURL("/actor")
+	server.serve("/forged", forged)
+
+	result, err := server.client().Load(server.attackerURL("/forged"))
+
+	require.NoError(t, err)
+	require.Equal(t, server.victimURL("/actor"), result.ID())
+	require.Equal(t, "PEM-GENUINE", result.PublicKey().PublicKeyPEM())
+	require.Equal(t, 1, server.requests("/actor"), "the id's own host must be asked")
+}
+
+// TestSameHost_LookalikeStaysApart confirms that a dotted capital I does not vouch for a plain "i",
+// because requests for the two names go to different domains.
+func TestSameHost_LookalikeStaysApart(t *testing.T) {
+	require.False(t, sameHost("http://v\u0130ctim.com/forged", "http://victim.com/actor"))
+}
+
 // TestTrusted_DeniedByItsOwnHost confirms that a document is rejected when the host its id names
 // serves a different id there, and that the rejection never reaches the inner client.
 func TestTrusted_DeniedByItsOwnHost(t *testing.T) {

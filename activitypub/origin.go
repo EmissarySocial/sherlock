@@ -303,10 +303,11 @@ func documentID(body map[string]any) (string, error) {
 
 	const location = "activitypub.documentID"
 
-	// JSON-LD allows "@id" in place of "id", so a document cannot dodge the check by using it
+	// JSON-LD allows "@id" in place of "id". Document.ID reads it when "id" is missing or empty, so
+	// this does too, and a document cannot dodge the check by using it
 	value, exists := body[vocab.PropertyID]
 
-	if !exists {
+	if !exists || (value == "") {
 		value, exists = body[vocab.PropertyID_Alternate]
 	}
 

@@ -31,6 +31,12 @@ func TestResolveURL(t *testing.T) {
 	require.Empty(t, resolveURL("/relative", "not a url"))
 	require.Empty(t, resolveURL("/relative", "http://[::1"))
 	require.Empty(t, resolveURL("https://", base), "no host")
+
+	// A base is used up to its longest length, and an absolute link needs no base
+	longest := base + strings.Repeat("a", maxBaseURLLength-len(base))
+	require.Equal(t, "https://example.com/dir/a", resolveURL("a", longest))
+	require.Empty(t, resolveURL("a", longest+"a"), "the base is too long")
+	require.Equal(t, "https://other.example/a", resolveURL("https://other.example/a", longest+"a"))
 }
 
 func TestAppendURL(t *testing.T) {

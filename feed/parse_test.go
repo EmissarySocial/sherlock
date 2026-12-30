@@ -3,6 +3,7 @@ package feed
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -344,4 +345,134 @@ func TestParse_KeepsABoundedNumberOfItems(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, feed.Items, maxParsedItems)
 	require.Equal(t, "Item 0", feed.Items[0].Title, "the first items are the ones kept")
+}
+
+func TestParse_ItemsInheritTheFeedAuthors(t *testing.T) {
+
+	do := func(name string, body string) {
+		t.Helper()
+
+		feed, err := Parse([]byte(body), "https://example.com/feed")
+		require.NoError(t, err, name)
+		require.Len(t, feed.Items, 2, name)
+
+		inherited := []Author{{Name: "Ann", URL: "https://example.com/ann"}, {Name: "Bob"}}
+		require.Equal(t, inherited, feed.Authors, name)
+		require.Equal(t, inherited, feed.Items[0].Authors, "%s: an item with no authors has the feed's", name)
+		require.Equal(t, []Author{{Name: "Cat"}}, feed.Items[1].Authors, "%s: an item's own authors win", name)
+
+		// An item's authors are its own copy
+		feed.Items[0].Authors[0].Name = "Changed"
+		require.Equal(t, "Ann", feed.Authors[0].Name, name)
+	}
+
+	do("atom", `<feed xmlns="http://www.w3.org/2005/Atom"><title>t</title>
+		<author><name>Ann</name><uri>/ann</uri></author><author><name>Bob</name></author>
+		<entry><title>one</title></entry>
+		<entry><title>two</title><author><name>Cat</name></author></entry></feed>`)
+
+	do("json", `{"version":"https://jsonfeed.org/version/1.1","title":"t",
+		"authors":[{"name":"Ann","url":"/ann"},{"name":"Bob"}],
+		"items":[{"id":"1"},{"id":"2","authors":[{"name":"Cat"}]}]}`)
+}
+
+func TestParse_RSSItemsDoNotInheritAuthors(t *testing.T) {
+
+	feed, err := Parse([]byte(`<rss version="2.0"><channel><managingEditor>ann@example.com (Ann)</managingEditor>
+		<item><title>one</title></item></channel></rss>`), "https://example.com/feed")
+
+	require.NoError(t, err)
+	require.Equal(t, []Author{{Name: "Ann"}}, feed.Authors)
+	require.Len(t, feed.Items, 1)
+	require.Empty(t, feed.Items[0].Authors)
+}
+
+func TestParse_JSONItemWithEmptyAuthorsInheritsNone(t *testing.T) {
+
+	feed, err := Parse([]byte(`{"version":"https://jsonfeed.org/version/1","author":{"name":"Ann"},
+		"items":[{"id":"1","authors":[]},{"id":"2"}]}`), "https://example.com/feed")
+
+	require.NoError(t, err)
+	require.Len(t, feed.Items, 2)
+	require.Empty(t, feed.Items[0].Authors)
+	require.Equal(t, []Author{{Name: "Ann"}}, feed.Items[1].Authors)
+}
+
+func TestParse_JSONFeedKeepsItsUpdatedTime(t *testing.T) {
+
+	feed, err := Parse([]byte(`{"version":"https://jsonfeed.org/version/1.1","authors":[{"name":"Ann"}],
+		"items":[{"id":"1","date_modified":"2026-11-02T10:00:00Z"}]}`), "https://example.com/feed")
+
+	require.NoError(t, err)
+	require.Equal(t, time.Date(2026, 11, 2, 10, 0, 0, 0, time.UTC), feed.Updated)
+}
+
+func TestParse_KeepsABoundedNumberOfAuthors(t *testing.T) {
+
+	do := func(name string, body string) {
+		t.Helper()
+
+		feed, err := Parse([]byte(body), "https://example.com/feed")
+		require.NoError(t, err, name)
+		require.Len(t, feed.Authors, maxAuthors, name)
+		require.Len(t, feed.Items, 2, name)
+		require.Len(t, feed.Items[0].Authors, maxAuthors, name)
+		require.Len(t, feed.Items[1].Authors, maxAuthors, name)
+	}
+
+	atomAuthors := strings.Repeat(`<author><name>a</name></author>`, maxAuthors+1)
+	do("atom", `<feed xmlns="http://www.w3.org/2005/Atom">`+atomAuthors+`<entry/><entry>`+atomAuthors+`</entry></feed>`)
+
+	jsonAuthors := `"authors":[{"name":"a"}` + strings.Repeat(`,{"name":"a"}`, maxAuthors) + `]`
+	do("json", `{"version":"https://jsonfeed.org/version/1.1",`+jsonAuthors+`,"items":[{},{`+jsonAuthors+`}]}`)
+}
+
+// TestParse_MemoryGrowsWithTheBody verifies that the memory a feed uses grows with its size, and
+// that no value it states once is copied into each of its items or links.
+func TestParse_MemoryGrowsWithTheBody(t *testing.T) {
+
+	do := func(name string, body string) {
+		t.Helper()
+
+		before, after := runtime.MemStats{}, runtime.MemStats{}
+		runtime.ReadMemStats(&before)
+		_, err := Parse([]byte(body), "https://example.com/feed")
+		runtime.ReadMemStats(&after)
+
+		require.NoError(t, err, name)
+		require.Less(t, after.TotalAlloc-before.TotalAlloc, uint64(64<<20), "%s: %d byte body", name, len(body))
+	}
+
+	// Many short authors
+	const count = 4000
+	atomItems := strings.Repeat(`<entry/>`, count)
+	jsonItems := `"items":[{}` + strings.Repeat(`,{}`, count-1) + `]`
+
+	do("atom, many authors", `<feed xmlns="http://www.w3.org/2005/Atom">`+strings.Repeat(`<author/>`, count)+atomItems+`</feed>`)
+	do("json, many authors", `{"version":"https://jsonfeed.org/version/1.1","authors":[{}`+strings.Repeat(`,{}`, count-1)+`],`+jsonItems+`}`)
+
+	// One long home page, and many links that are relative to it
+	longHome := `<link href="https://example.com/` + strings.Repeat("a", 50_000) + `/"/>`
+	links := `<entry><content type="html">` + strings.Repeat(`&lt;a href=b>x&lt;/a>`, 2500) + `</content></entry>`
+	do("atom, long home page", `<feed xmlns="http://www.w3.org/2005/Atom">`+longHome+links+`</feed>`)
+
+	// One long author
+	longName := strings.Repeat("a ", 250_000)
+	do("atom, long author", `<feed xmlns="http://www.w3.org/2005/Atom"><author><name>`+longName+`</name></author>`+atomItems+`</feed>`)
+	do("json, long author", `{"version":"https://jsonfeed.org/version/1.1","authors":[{"name":"`+longName+`"}],`+jsonItems+`}`)
+}
+
+func TestParse_LongHomePageIsNotABase(t *testing.T) {
+
+	do := func(homeURL string, expected string) {
+		t.Helper()
+		feed, err := Parse([]byte(`<rss version="2.0"><channel><link>`+homeURL+`</link><item><link>post</link></item></channel></rss>`), "https://example.com/feeds/rss")
+		require.NoError(t, err)
+		require.Equal(t, homeURL, feed.HomeURL, "the home page itself is kept")
+		require.Equal(t, expected, feed.Items[0].URL)
+	}
+
+	longest := "https://home.example/" + strings.Repeat("a", maxBaseURLLength-len("https://home.example/"))
+	do(longest, "https://home.example/post")
+	do(longest+"a", "https://example.com/feeds/post")
 }

@@ -3,6 +3,7 @@ package feed
 import (
 	"bytes"
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -60,10 +61,10 @@ func Parse(body []byte, baseURL string) (Feed, error) {
 	// Read the values that each format writes its own way
 	result.Hubs, result.TTL = formatValues(parsed.OriginalFeed(), body, baseURL)
 
-	// Relative links in an item resolve against the feed's own page when it names one
+	// Relative links in an item resolve against the feed's own page when it names a usable one
 	itemBase := baseURL
 
-	if result.HomeURL != "" {
+	if (result.HomeURL != "") && (len(result.HomeURL) <= maxBaseURLLength) {
 		itemBase = result.HomeURL
 	}
 
@@ -79,7 +80,14 @@ func Parse(body []byte, baseURL string) (Feed, error) {
 			continue
 		}
 
-		result.Items = append(result.Items, newItem(parsedItem, itemBase))
+		item := newItem(parsedItem, itemBase)
+
+		// An item that names no authors has the feed's, except in RSS, which does not say so
+		if (parsedItem.Authors == nil) && (result.Format != FormatRSS) {
+			item.Authors = slices.Clone(result.Authors)
+		}
+
+		result.Items = append(result.Items, item)
 	}
 
 	// Elementary.
@@ -104,7 +112,13 @@ func parseUniversal(body []byte) (result *gofeed.Feed, err error) {
 		}
 	}()
 
-	parser := gofeed.Parser{KeepOriginalFeed: true}
+	// The parser's own Atom and JSON translators copy every feed author into every item
+	parser := gofeed.Parser{
+		AtomTranslator:   atomTranslator{},
+		JSONTranslator:   jsonTranslator{},
+		KeepOriginalFeed: true,
+	}
+
 	result, err = parser.Parse(bytes.NewReader(body))
 
 	if err != nil {

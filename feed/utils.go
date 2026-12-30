@@ -85,6 +85,11 @@ func resolveURL(rawURL string, baseURL string) string {
 	// Resolve a relative link against the base, when there is a usable base
 	if !parsed.IsAbs() {
 
+		// RULE: The base is copied into every relative link, so a long one would multiply the feed's size
+		if len(baseURL) > maxBaseURLLength {
+			return ""
+		}
+
 		base, err := url.Parse(strings.TrimSpace(baseURL))
 
 		if (err != nil) || (base == nil) || !base.IsAbs() {
@@ -201,12 +206,18 @@ func resolveAttributes(node *xhtml.Node, baseURL string) {
 	}
 }
 
-// authors copies the named people of a feed or an item, leaving their email addresses behind.
+// authors copies the first 100 named people of a feed or an item, leaving their email addresses
+// behind.
 func authors(people []*gofeed.Person, baseURL string) []Author {
 
-	result := make([]Author, 0, len(people))
+	result := make([]Author, 0, min(len(people), maxAuthors))
 
 	for _, person := range people {
+
+		// RULE: The feed's authors are copied into each item that names none, so the list is short
+		if len(result) >= maxAuthors {
+			break
+		}
 
 		if person == nil {
 			continue

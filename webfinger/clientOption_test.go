@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/EmissarySocial/hannibal/streams"
 	"github.com/benpate/remote"
 	"github.com/stretchr/testify/require"
 )
@@ -72,4 +73,38 @@ func TestWithRemoteOptions(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Positive(t, stamped.Load())
+}
+
+// TestLoad_LookupSizeIsCapped confirms a lookup reads 1 MB at most, unless the caller raises the cap
+func TestLoad_LookupSizeIsCapped(t *testing.T) {
+
+	const wrapperLength = len(`{"subject":"acct:alice","links":[` + `]}`)
+	filler := streams.MaxResponseSize - wrapperLength - len(aliceLink)
+
+	// An answer of exactly the cap is read
+	largest, _ := newWebfingerServer(t, aliceLink+strings.Repeat(" ", filler))
+	inner := &fakeClient{}
+	_, err := New(inner, WithAllowPrivateIPs(true)).Load(largest)
+	require.NoError(t, err)
+	require.Equal(t, []string{"https://example.com/alice"}, inner.loadedIDs)
+
+	// One more byte is refused, and nothing is loaded
+	tooLarge, _ := newWebfingerServer(t, aliceLink+strings.Repeat(" ", filler+1))
+	inner = &fakeClient{}
+	_, err = New(inner, WithAllowPrivateIPs(true)).Load(tooLarge)
+	require.Error(t, err)
+	require.Empty(t, inner.loadedIDs)
+
+	// The caller's own option still wins
+	raiseCap := remote.Option{
+		BeforeRequest: func(transaction *remote.Transaction) error {
+			transaction.MaxResponseSize(2 * streams.MaxResponseSize)
+			return nil
+		},
+	}
+
+	inner = &fakeClient{}
+	_, err = New(inner, WithAllowPrivateIPs(true), WithRemoteOptions(raiseCap)).Load(tooLarge)
+	require.NoError(t, err)
+	require.Equal(t, []string{"https://example.com/alice"}, inner.loadedIDs)
 }

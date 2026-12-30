@@ -150,16 +150,20 @@ func (client Client) isWebfinger(uri string) (bool, string, error) {
 	return false, uri, nil
 }
 
-// lookupOptions returns the options for one WebFinger lookup. The Client's own setting goes first,
-// so that a remote.Option from the caller can still change it.
+// lookupOptions returns the options for one WebFinger lookup. The Client's own settings go first,
+// so that a remote.Option from the caller can still change them.
 func (client Client) lookupOptions() []remote.Option {
 
-	allowPrivateIPs := remote.Option{
+	settings := remote.Option{
 		BeforeRequest: func(transaction *remote.Transaction) error {
+
 			transaction.AllowPrivateIPs(client.allowPrivateIPs)
+
+			// RULE: A lookup reads no more than a document does. digit sets no limit of its own.
+			transaction.MaxResponseSize(streams.MaxResponseSize)
 			return nil
 		},
 	}
 
-	return slices.Concat([]remote.Option{allowPrivateIPs}, client.remoteOptions)
+	return slices.Concat([]remote.Option{settings}, client.remoteOptions)
 }

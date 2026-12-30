@@ -8,7 +8,7 @@ A [Sherlock](../README.md) client middleware that recognizes WebFinger handles (
 
 - **Resolution picks the `self` link with an ActivityPub media type.** From the WebFinger response it returns the first link whose RelationType is `digit.RelationTypeSelf` AND whose MediaType is ActivityPub. No such link means "not WebFinger" (forward the original), not an error.
 
-- **The lookup is its own network call, with its own options.** `WithAllowPrivateIPs` lets a lookup reach a private address, separately from the same option on `activitypub` and `webpage`. `WithRemoteOptions` passes anything else, such as a timeout or a signature, to `digit.Lookup`. Neither affects the document that the inner client then loads.
+- **The lookup is its own network call, with its own options.** `WithAllowPrivateIPs` lets a lookup reach a private address, separately from the same option on `activitypub` and `webpage`. `WithRemoteOptions` passes anything else, such as a timeout or a signature, to `digit.Lookup`. Neither affects the document that the inner client then loads. A lookup reads at most `streams.MaxResponseSize`, 1 MB, and a remote option can change that.
 
 ```go
 client := webfinger.New(inner,

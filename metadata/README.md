@@ -30,7 +30,7 @@ One request negotiates ActivityStreams and HTML together (`Accept: application/a
 
 **ActivityStreams → Open Graph → Twitter Cards → oEmbed → HTML natives**
 
-One field breaks the global order on purpose: the canonical URL prefers `rel=canonical` over `og:url` (same-origin required). Everything else — the embed included — is decided by the merge order above and nothing else. Correlated fields (thumbnail, embed, provider, authors) fill as whole groups from one source, past a validity floor — one source's image URL is never paired with another's dimensions.
+One field breaks the global order on purpose: the canonical URL prefers the ActivityStreams `id`, then `rel=canonical`, then `og:url`. Each counts only when it names the host that served the page, even when the ActivityStreams object came from an alternate on another host. Everything else — the embed included — is decided by the merge order above and nothing else. Correlated fields (thumbnail, embed, provider, authors) fill as whole groups from one source, past a validity floor — one source's image URL is never paired with another's dimensions.
 
 The oEmbed endpoint is the only extra network hop, and it is gated: called only when a registry match or player tags suggest an embed, or when a field oEmbed can carry (title, thumbnail, provider, author) is still empty. In practice the second half of that gate is generous — the author field is empty on most pages, since `og:author` is non-standard and a bare `article:author` URL fails the author floor — so a page that advertises an endpoint usually gets called.
 

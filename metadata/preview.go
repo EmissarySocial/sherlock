@@ -8,7 +8,7 @@ import (
 // oEmbed-adjacent shape: a rebuildable cache entry, never persisted or federated.
 type Preview struct {
 	RequestURL string // the URL the caller asked for
-	URL        string // canonical URL: AS id, rel=canonical, or og:url — same-origin verified
+	URL        string // canonical URL: AS id, rel=canonical, or og:url — always on the host that answered
 	Kind       Kind   // what the resource is (not how it renders)
 
 	Title       string // scalars: filled individually, first source wins

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -623,4 +624,76 @@ func TestExtract_IconBackfill(t *testing.T) {
 
 	preview := fetchMetadata(t, server.URL)
 	require.Equal(t, &Provider{Name: "The Strand", IconURL: server.URL + "/favicon.ico"}, preview.Provider)
+}
+
+// TestMetadata_ActivityStreamIDOnAnotherHost confirms that a page's ActivityStreams object cannot
+// move the preview's address to a host other than the page's own.
+func TestMetadata_ActivityStreamIDOnAnotherHost(t *testing.T) {
+
+	mux := http.NewServeMux()
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	// The same server under another name counts as another host
+	otherHost := strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
+
+	activityStream := func(id string) http.HandlerFunc {
+		return func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/activity+json")
+			_, _ = fmt.Fprintf(w, `{"id": "%s", "type": "Article", "name": "Federated Title"}`, id)
+		}
+	}
+
+	page := func(alternate string, canonical string) http.HandlerFunc {
+		return func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = fmt.Fprintf(w, `<html><head>%s<link rel="alternate" type="application/activity+json" href="%s"></head></html>`, canonical, alternate)
+		}
+	}
+
+	mux.HandleFunc("/native", activityStream("https://victim.example.com/post"))
+	mux.HandleFunc("/object", activityStream("https://victim.example.com/post"))
+	mux.HandleFunc("/other-object", activityStream(otherHost+"/other-object"))
+	mux.HandleFunc("/relative-object", activityStream("/relative-object"))
+	mux.HandleFunc("/page", page("/object", ""))
+	mux.HandleFunc("/canonical", page("/object", `<link rel="canonical" href="/home">`))
+	mux.HandleFunc("/other-alternate", page(otherHost+"/other-object", ""))
+	mux.HandleFunc("/relative-alternate", page(otherHost+"/relative-object", ""))
+
+	do := func(path string, expected string) {
+		t.Helper()
+		m := fetchMetadata(t, server.URL+path)
+		require.Equal(t, server.URL+expected, m.URL, path)
+		require.Equal(t, "Federated Title", m.Title, "%s: the rest of the object is still used", path)
+	}
+
+	do("/native", "/native")
+	do("/page", "/page")
+	do("/canonical", "/home")
+
+	// The host that counts is the page's, even when the alternate's own host agrees with the id
+	do("/other-alternate", "/other-alternate")
+	do("/relative-alternate", "/relative-alternate")
+}
+
+// TestMetadata_ActivityStreamIDAfterRedirect confirms that the host that answered is the one that
+// an ActivityStreams id must name.
+func TestMetadata_ActivityStreamIDAfterRedirect(t *testing.T) {
+
+	mux := http.NewServeMux()
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	otherHost := strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
+
+	mux.HandleFunc("/short", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, otherHost+"/object", http.StatusFound)
+	})
+
+	mux.HandleFunc("/object", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/activity+json")
+		_, _ = fmt.Fprintf(w, `{"id": "%s/canonical", "type": "Article"}`, otherHost)
+	})
+
+	require.Equal(t, otherHost+"/canonical", fetchMetadata(t, server.URL+"/short").URL)
 }

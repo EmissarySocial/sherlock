@@ -81,7 +81,14 @@ func extract(ctx context.Context, config config, doc *document) Preview {
 	// Exception pick (§4.2) — the one field whose order differs from the
 	// global order. Embed has NO exception: merge's call order is the single
 	// definition of embed precedence, same as every other group.
-	result.URL = firstString(as.CanonicalURL, htmlPartial.CanonicalURL, og.CanonicalURL)
+
+	// RULE: an AS2 id counts only on the page's own host, as the other two do.
+	// That is the host of this page, not of the alternate that supplied the object.
+	result.URL = normalizeCanonicalURL(as.CanonicalURL.String(), doc.FinalURL)
+
+	if result.URL == "" {
+		result.URL = firstString(htmlPartial.CanonicalURL, og.CanonicalURL)
+	}
 
 	// Icon backfill: an icon is site-scoped, so filling it into whichever
 	// provider group won is safe — the one sanctioned cross-source fill. It

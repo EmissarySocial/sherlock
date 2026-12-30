@@ -131,7 +131,7 @@ func newFetchResponse(txn *remote.Transaction, url string, raw []byte) fetchResp
 		header:        header,
 		finalURL:      finalURL(txn, url),
 		httpResponse:  txn.Response(),
-		isActivityPub: hannibal.IsActivityPubContentType(header.Get("Content-Type")),
+		isActivityPub: hannibal.IsActivityPubContentType(header.Get(contentTypeHeader)),
 	}
 }
 
@@ -144,7 +144,7 @@ func notActivityPub(response fetchResponse) error {
 	// Name what arrived, so the explanation says more than the status line
 	answered := "with no Content-Type"
 
-	if contentType := response.header.Get("Content-Type"); contentType != "" {
+	if contentType := response.header.Get(contentTypeHeader); contentType != "" {
 		// RULE: The server writes this header, so it is cut short and stripped of broken characters
 		answered = strings.ToValidUTF8(contentType[:min(len(contentType), contentTypeMaxLength)], "")
 	}
@@ -242,7 +242,7 @@ func (client *Client) fallbackSizeOption() (remote.Option, bool) {
 				return nil
 			}
 
-			if usesFallbackSize(response.Header.Get("Content-Type")) {
+			if usesFallbackSize(response.Header.Get(contentTypeHeader)) {
 				txn.MaxResponseSize(client.fallbackSize)
 			}
 

@@ -2,6 +2,7 @@ package metadata
 
 import (
 	"strings"
+	"time"
 
 	"github.com/benpate/rosetta/null"
 	"golang.org/x/net/html"
@@ -11,140 +12,142 @@ import (
 // tags from the parsed tree into a sparse partial.
 func extractOpenGraph(doc *document) partial {
 
-	result := partial{}
-
 	if !doc.IsHTML() {
-		return result
+		return partial{}
 	}
 
-	base := doc.FinalURL
+	reader := openGraphReader{base: doc.FinalURL}
+	forEachMetaTag(doc.Root, reader.read)
 
-	// Accumulators for the positional groups.
-	// RULE: og:image and og:video sub-properties (:width, :height, :alt) are
-	// POSITIONAL — they bind to the most recent og:image / og:video tag, so
-	// the tags must be read in document order.
-	var thumbnail *Thumbnail
-	var embed *Embed
-	var embedIsFile bool
-	var ogType string
+	return reader.finish()
+}
 
-	forEachMetaTag(doc.Root, func(key string, content string) {
+// openGraphReader accumulates the Open Graph tags of one page, in document order.
+type openGraphReader struct {
+	base        string
+	result      partial
+	thumbnail   *Thumbnail
+	embed       *Embed
+	embedIsFile bool
+	ogType      string
+}
 
-		switch key {
+// read records one meta tag
+func (reader *openGraphReader) read(key, content string) {
 
-		// Scalars
-		case "og:title":
-			setIfEmpty(&result.Title, decodeOnce(content))
+	switch key {
 
-		case "og:description":
-			setIfEmpty(&result.Description, decodeOnce(content))
+	case "og:title":
+		setIfEmpty(&reader.result.Title, decodeOnce(content))
 
-		case "og:url":
-			setIfEmpty(&result.CanonicalURL, normalizeCanonicalURL(content, base))
+	case "og:description":
+		setIfEmpty(&reader.result.Description, decodeOnce(content))
 
-		case "og:locale":
-			setIfEmpty(&result.Language, normalizeLanguage(content))
+	case "og:url":
+		setIfEmpty(&reader.result.CanonicalURL, normalizeCanonicalURL(content, reader.base))
 
-		case "og:site_name":
-			if result.Provider.IsNull() {
-				if name := decodeOnce(content); name != "" {
-					result.Provider.Set(Provider{Name: name})
-				}
-			}
+	case "og:locale":
+		setIfEmpty(&reader.result.Language, normalizeLanguage(content))
 
-		case "og:type":
-			if ogType == "" {
-				ogType = strings.ToLower(strings.TrimSpace(content))
-			}
+	case "og:type":
+		setIfZero(&reader.ogType, strings.ToLower(strings.TrimSpace(content)))
 
-		// Thumbnail — positional group.
-		// Spec, not tolerance: OGP "Structured Properties" (ogp.me) defines
-		// og:image:url as identical to og:image, and og:image:secure_url as its
-		// https form. All three are conforming spellings of the same field.
-		case "og:image", "og:image:url", "og:image:secure_url":
-			// A new og:image starts a new group; keep only the first complete one.
-			if thumbnail == nil {
-				if imageURL := normalizeURL(content, base); imageURL != "" {
-					thumbnail = &Thumbnail{URL: imageURL}
-				}
-			}
+	case "og:site_name":
+		reader.readSiteName(content)
 
-		case "og:image:width":
-			if thumbnail != nil && thumbnail.Width == 0 {
-				thumbnail.Width = parseInt(content)
-			}
+	case "og:image", "og:image:url", "og:image:secure_url":
+		reader.thumbnail = firstThumbnail(reader.thumbnail, content, reader.base)
 
-		case "og:image:height":
-			if thumbnail != nil && thumbnail.Height == 0 {
-				thumbnail.Height = parseInt(content)
-			}
+	case "og:image:width", "og:image:height", "og:image:alt":
+		reader.readImageDetail(key, content)
 
-		case "og:image:alt":
-			if thumbnail != nil && thumbnail.Alt == "" {
-				thumbnail.Alt = decodeOnce(content)
-			}
+	case "og:video", "og:video:url", "og:video:secure_url":
+		reader.readVideo(content)
 
-		// Embed — positional group. og:video may be a FILE or a PLAYER;
-		// og:video:type distinguishes when present, URL shape when not.
-		// The three spellings are the same OGP structured-property rule as
-		// og:image above — spec, not tolerance.
-		case "og:video", "og:video:url", "og:video:secure_url":
-			if embed == nil {
-				if videoURL := normalizeURL(content, base); videoURL != "" {
-					embed = &Embed{IframeURL: videoURL}
-					embedIsFile = looksLikeMediaFile(videoURL)
-				}
-			}
+	case "og:video:type", "og:video:width", "og:video:height":
+		reader.readVideoDetail(key, content)
 
-		case "og:video:type":
-			// A file MIME type (video/mp4) means a stream, not a player.
-			if embed != nil && strings.HasPrefix(content, "video/") {
-				embedIsFile = true
-			}
+	case "article:published_time":
+		setTimeIfNull(&reader.result.PublishedAt, content)
 
-		case "og:video:width":
-			if embed != nil && embed.Width == 0 {
-				embed.Width = parseInt(content)
-			}
+	case "article:modified_time":
+		setTimeIfNull(&reader.result.ModifiedAt, content)
 
-		case "og:video:height":
-			if embed != nil && embed.Height == 0 {
-				embed.Height = parseInt(content)
-			}
+	case "fediverse:creator":
+		setIfEmpty(&reader.result.CreatorHandle, strings.TrimSpace(content))
+	}
+}
 
-		// Article vertical
-		case "article:published_time":
-			if result.PublishedAt.IsNull() {
-				result.PublishedAt = parseTime(content)
-			}
+// readSiteName records the first usable og:site_name as the provider
+func (reader *openGraphReader) readSiteName(content string) {
 
-		case "article:modified_time":
-			if result.ModifiedAt.IsNull() {
-				result.ModifiedAt = parseTime(content)
-			}
-
-		// RULE: Open Graph contributes NO authors. article:author is a profile
-		// URL per spec, so it carries no display name and fails the author
-		// floor alone; og:author / og:author:username were read here until
-		// 2026-08-18, when a 47-page survey of news sites, CMSs, and static-site
-		// generators found ZERO pages emitting either. They are folklore from
-		// blog posts about OG tags. Don't add them back without a fixture
-		// (POSTEL.md). Authors come from AS2 attributedTo and oEmbed only.
-
-		// FEP-2345
-		case "fediverse:creator":
-			setIfEmpty(&result.CreatorHandle, strings.TrimSpace(content))
-		}
-	})
-
-	// Finalize the positional groups. The accumulators stay pointers because
-	// the sub-property tags mutate them in place; they become values here.
-	if thumbnail != nil {
-		result.Thumbnail.Set(*thumbnail)
+	if reader.result.Provider.IsPresent() {
+		return
 	}
 
-	result.Embed = finalizeOpenGraphEmbed(embed, embedIsFile)
-	result.Kind = openGraphKind(ogType)
+	if name := decodeOnce(content); name != "" {
+		reader.result.Provider.Set(Provider{Name: name})
+	}
+}
+
+// readImageDetail records a sub-property of the current og:image
+func (reader *openGraphReader) readImageDetail(key, content string) {
+
+	if reader.thumbnail == nil {
+		return
+	}
+
+	switch key {
+	case "og:image:width":
+		setIfZero(&reader.thumbnail.Width, parseInt(content))
+	case "og:image:height":
+		setIfZero(&reader.thumbnail.Height, parseInt(content))
+	case "og:image:alt":
+		setIfZero(&reader.thumbnail.Alt, decodeOnce(content))
+	}
+}
+
+// readVideo records the first usable og:video
+func (reader *openGraphReader) readVideo(content string) {
+
+	if reader.embed != nil {
+		return
+	}
+
+	if videoURL := normalizeURL(content, reader.base); videoURL != "" {
+		reader.embed = &Embed{IframeURL: videoURL}
+		reader.embedIsFile = looksLikeMediaFile(videoURL)
+	}
+}
+
+// readVideoDetail records a sub-property of the current og:video
+func (reader *openGraphReader) readVideoDetail(key, content string) {
+
+	if reader.embed == nil {
+		return
+	}
+
+	switch key {
+	case "og:video:type":
+		reader.embedIsFile = reader.embedIsFile || strings.HasPrefix(content, "video/")
+	case "og:video:width":
+		setIfZero(&reader.embed.Width, parseInt(content))
+	case "og:video:height":
+		setIfZero(&reader.embed.Height, parseInt(content))
+	}
+}
+
+// finish returns everything that was read as a partial
+func (reader *openGraphReader) finish() partial {
+
+	result := reader.result
+
+	if reader.thumbnail != nil {
+		result.Thumbnail.Set(*reader.thumbnail)
+	}
+
+	result.Embed = finalizeOpenGraphEmbed(reader.embed, reader.embedIsFile)
+	result.Kind = openGraphKind(reader.ogType)
 
 	// It is a capital mistake to theorize before one has data.
 	return result
@@ -200,7 +203,7 @@ func openGraphKind(ogType string) null.Object[Kind] {
 
 // forEachMetaTag walks the tree in document order, calling fn for every
 // <meta> with a property (or name) and content.
-func forEachMetaTag(node *html.Node, fn func(key string, content string)) {
+func forEachMetaTag(node *html.Node, fn func(key, content string)) {
 
 	// Spec, not tolerance: the two specs disagree by design. OGP is RDFa and
 	// uses property= (ogp.me); the Twitter Cards markup reference uses name=.
@@ -251,6 +254,38 @@ func setIfEmpty(target *null.String, value string) {
 	}
 
 	target.Set(value)
+}
+
+// setIfZero assigns value to the target only when the target is still zero.
+func setIfZero[T comparable](target *T, value T) {
+
+	var zero T
+
+	if *target == zero {
+		*target = value
+	}
+}
+
+// setTimeIfNull parses value into the target only when the target is still null.
+func setTimeIfNull(target *null.Object[time.Time], value string) {
+
+	if target.IsNull() {
+		*target = parseTime(value)
+	}
+}
+
+// firstThumbnail returns the current thumbnail, or a new one for imageURL when there is none yet.
+func firstThumbnail(current *Thumbnail, imageURL, base string) *Thumbnail {
+
+	if current != nil {
+		return current
+	}
+
+	if imageURL = normalizeURL(imageURL, base); imageURL != "" {
+		return &Thumbnail{URL: imageURL}
+	}
+
+	return nil
 }
 
 // parseInt converts a numeric attribute to an int, tolerating junk (0).

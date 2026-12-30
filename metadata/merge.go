@@ -12,6 +12,15 @@ import (
 // overwrites, so the call order IS the precedence order (§4.2).
 func merge(destination *Preview, source partial) {
 
+	mergeScalars(destination, source)
+	mergeGroups(destination, source)
+
+	// You know my methods, Watson.
+}
+
+// mergeScalars fills each empty scalar field from source.
+func mergeScalars(destination *Preview, source partial) {
+
 	// Presence — not emptiness — decides. A source that declared an empty value
 	// HAS spoken, and IsZero() reads TRUE for exactly that case, so every test
 	// below asks IsPresent(). (firstString, which wants a USABLE value, does not.)
@@ -47,6 +56,11 @@ func merge(destination *Preview, source partial) {
 		destination.ModifiedAt = &modifiedAt
 	}
 
+}
+
+// mergeGroups fills each missing group, whole, from source.
+func mergeGroups(destination *Preview, source partial) {
+
 	// Groups — filled whole from ONE source (D5), and only past their
 	// validity floor (D6). Dimensions disqualify; they never reorder sources.
 	// Embed is an ordinary group: there is no exception pick anywhere that
@@ -73,8 +87,6 @@ func merge(destination *Preview, source partial) {
 	if len(destination.Authors) == 0 {
 		destination.Authors = validAuthors(source.Authors)
 	}
-
-	// You know my methods, Watson.
 }
 
 // firstString returns the first present, non-empty value.

@@ -173,22 +173,30 @@ func resolveNode(root *xhtml.Node, baseURL string) {
 			continue
 		}
 
-		if node.Type == xhtml.ElementNode {
-			for index, attribute := range node.Attr {
-
-				if _, isURL := urlAttributes[strings.ToLower(attribute.Key)]; !isURL {
-					continue
-				}
-
-				// A link that cannot be resolved is left for the sanitizer to judge
-				if absoluteURL := resolveURL(attribute.Val, baseURL); absoluteURL != "" {
-					node.Attr[index].Val = absoluteURL
-				}
-			}
-		}
+		resolveAttributes(node, baseURL)
 
 		for child := node.FirstChild; child != nil; child = child.NextSibling {
 			stack = append(stack, child)
+		}
+	}
+}
+
+// resolveAttributes rewrites the URL attributes of one element as absolute URLs.
+func resolveAttributes(node *xhtml.Node, baseURL string) {
+
+	if node.Type != xhtml.ElementNode {
+		return
+	}
+
+	for index, attribute := range node.Attr {
+
+		if _, isURL := urlAttributes[strings.ToLower(attribute.Key)]; !isURL {
+			continue
+		}
+
+		// A link that cannot be resolved is left for the sanitizer to judge
+		if absoluteURL := resolveURL(attribute.Val, baseURL); absoluteURL != "" {
+			node.Attr[index].Val = absoluteURL
 		}
 	}
 }

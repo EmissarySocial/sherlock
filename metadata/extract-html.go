@@ -15,68 +15,94 @@ var titleSeparators = []string{" | ", " — ", " – "}
 // <html lang>, rel=canonical, and the site icon.
 func extractHTML(doc *document) partial {
 
-	result := partial{}
-
 	if !doc.IsHTML() {
-		return result
+		return partial{}
 	}
 
-	base := doc.FinalURL
+	reader := htmlReader{base: doc.FinalURL}
+	walkHTML(doc.Root, reader.read)
 
-	var title string
-	var iconURL string
-	var iconRank int
+	return reader.finish()
+}
 
-	walkHTML(doc.Root, func(node *html.Node) {
+// htmlReader accumulates the native HTML signals of one page, in document order.
+type htmlReader struct {
+	base     string
+	result   partial
+	title    string
+	iconURL  string
+	iconRank int
+}
 
-		switch node.Data {
+// read records one element
+func (reader *htmlReader) read(node *html.Node) {
 
-		case "html":
-			if lang := attributeValue(node, "lang"); lang != "" {
-				setIfEmpty(&result.Language, normalizeLanguage(lang))
-			}
+	switch node.Data {
 
-		case "title":
-			if title == "" && node.FirstChild != nil && node.FirstChild.Type == html.TextNode {
-				title = decodeOnce(node.FirstChild.Data)
-			}
+	case "html":
+		setIfEmpty(&reader.result.Language, normalizeLanguage(attributeValue(node, "lang")))
 
-		case "meta":
-			if attributeValue(node, "name") == "description" {
-				setIfEmpty(&result.Description, decodeOnce(attributeValue(node, "content")))
-			}
-
-		case "link":
-			switch rel := strings.ToLower(attributeValue(node, "rel")); rel {
-
-			case "canonical":
-				setIfEmpty(&result.CanonicalURL, normalizeCanonicalURL(attributeValue(node, "href"), base))
-
-			case "icon", "shortcut icon", "apple-touch-icon", "apple-touch-icon-precomposed":
-				// Rank icons: apple-touch-icons beat favicons, larger beats smaller.
-				if candidate := normalizeURL(attributeValue(node, "href"), base); candidate != "" {
-					rank := iconSizesAsInt(attributeValue(node, "sizes"))
-					if strings.HasPrefix(rel, "apple-touch-icon") {
-						rank += 1000
-					}
-					if rank >= iconRank {
-						iconURL = candidate
-						iconRank = rank
-					}
-				}
-			}
+	case "title":
+		if (node.FirstChild != nil) && (node.FirstChild.Type == html.TextNode) {
+			setIfZero(&reader.title, decodeOnce(node.FirstChild.Data))
 		}
-	})
 
-	if title != "" {
-		result.Title.Set(stripTitleSuffix(title))
+	case "meta":
+		if attributeValue(node, "name") == "description" {
+			setIfEmpty(&reader.result.Description, decodeOnce(attributeValue(node, "content")))
+		}
+
+	case "link":
+		reader.readLink(node)
+	}
+}
+
+// readLink records a canonical URL or a site icon
+func (reader *htmlReader) readLink(node *html.Node) {
+
+	switch rel := strings.ToLower(attributeValue(node, "rel")); rel {
+
+	case "canonical":
+		setIfEmpty(&reader.result.CanonicalURL, normalizeCanonicalURL(attributeValue(node, "href"), reader.base))
+
+	case "icon", "shortcut icon", "apple-touch-icon", "apple-touch-icon-precomposed":
+		reader.readIcon(node, rel)
+	}
+}
+
+// readIcon keeps the best icon: apple-touch-icons beat favicons, larger beats smaller.
+func (reader *htmlReader) readIcon(node *html.Node, rel string) {
+
+	candidate := normalizeURL(attributeValue(node, "href"), reader.base)
+
+	if candidate == "" {
+		return
 	}
 
-	// HTML's provider group: the site root plus the best icon found. It loses
-	// whole to an OG provider group when one exists (D5) — the engine backfills
-	// the icon afterward, since an icon is site-scoped and safe to mix (§4.1).
-	if siteRoot := siteRootURL(base); siteRoot != "" {
-		result.Provider.Set(Provider{URL: siteRoot, IconURL: iconURL})
+	rank := iconSizesAsInt(attributeValue(node, "sizes"))
+
+	if strings.HasPrefix(rel, "apple-touch-icon") {
+		rank += 1000
+	}
+
+	if rank >= reader.iconRank {
+		reader.iconURL = candidate
+		reader.iconRank = rank
+	}
+}
+
+// finish returns everything that was read as a partial
+func (reader *htmlReader) finish() partial {
+
+	result := reader.result
+
+	if reader.title != "" {
+		result.Title.Set(stripTitleSuffix(reader.title))
+	}
+
+	// HTML's provider group: the site root plus the best icon found.
+	if siteRoot := siteRootURL(reader.base); siteRoot != "" {
+		result.Provider.Set(Provider{URL: siteRoot, IconURL: reader.iconURL})
 	}
 
 	// You see, but you do not observe.

@@ -8,97 +8,99 @@ import (
 // carries (D7): the player embed, image alt text, and the card-type Kind hint.
 func extractTwitter(doc *document) partial {
 
-	// forEachMetaTag reads both property= and name= attributes, because
-	// twitter:* tags ship with name= as often as property=.
-
-	result := partial{}
-
 	if !doc.IsHTML() {
-		return result
+		return partial{}
 	}
 
-	base := doc.FinalURL
+	reader := twitterReader{base: doc.FinalURL}
+	forEachMetaTag(doc.Root, reader.read)
 
-	// Accumulators for the positional groups: pointers, because the sub-property
-	// tags fill them in place. They become values on the partial at the end.
-	var embed *Embed
-	var thumbnail *Thumbnail
-	var streamURL string
-	var imageAlt string
-	var cardType string
+	return reader.finish()
+}
 
-	forEachMetaTag(doc.Root, func(key string, content string) {
+// twitterReader accumulates the Twitter Card tags of one page, in document order.
+type twitterReader struct {
+	base      string
+	result    partial
+	embed     *Embed
+	thumbnail *Thumbnail
+	streamURL string
+	imageAlt  string
+	cardType  string
+}
 
-		switch key {
+// read records one meta tag
+func (reader *twitterReader) read(key, content string) {
 
-		case "twitter:title":
-			setIfEmpty(&result.Title, decodeOnce(content))
+	switch key {
 
-		case "twitter:description":
-			setIfEmpty(&result.Description, decodeOnce(content))
+	case "twitter:title":
+		setIfEmpty(&reader.result.Title, decodeOnce(content))
 
-		case "twitter:card":
-			if cardType == "" {
-				cardType = content
-			}
+	case "twitter:description":
+		setIfEmpty(&reader.result.Description, decodeOnce(content))
 
-		// The player group: twitter:player is an iframe URL by definition —
-		// this is the field og:video conflates away (D7).
-		case "twitter:player":
-			if embed == nil {
-				if playerURL := normalizeURL(content, base); playerURL != "" {
-					embed = &Embed{Mode: EmbedIframe, IframeURL: playerURL}
-				}
-			}
+	case "twitter:card":
+		setIfZero(&reader.cardType, content)
 
-		case "twitter:player:width":
-			if embed != nil && embed.Width == 0 {
-				embed.Width = parseInt(content)
-			}
+	case "twitter:player", "twitter:player:width", "twitter:player:height":
+		reader.readPlayer(key, content)
 
-		case "twitter:player:height":
-			if embed != nil && embed.Height == 0 {
-				embed.Height = parseInt(content)
-			}
+	case "twitter:player:stream":
+		setIfZero(&reader.streamURL, normalizeURL(content, reader.base))
 
-		case "twitter:player:stream":
-			if streamURL == "" {
-				streamURL = normalizeURL(content, base)
-			}
+	case "twitter:image":
+		reader.thumbnail = firstThumbnail(reader.thumbnail, content, reader.base)
 
-		case "twitter:image":
-			if thumbnail == nil {
-				if imageURL := normalizeURL(content, base); imageURL != "" {
-					thumbnail = &Thumbnail{URL: imageURL}
-				}
-			}
+	case "twitter:image:alt":
+		setIfZero(&reader.imageAlt, decodeOnce(content))
+	}
+}
 
-		case "twitter:image:alt":
-			if imageAlt == "" {
-				imageAlt = decodeOnce(content)
-			}
+// readPlayer records the first usable twitter:player, and the size that follows it
+func (reader *twitterReader) readPlayer(key, content string) {
+
+	if reader.embed == nil {
+
+		if key != "twitter:player" {
+			return
 		}
-	})
+
+		if playerURL := normalizeURL(content, reader.base); playerURL != "" {
+			reader.embed = &Embed{Mode: EmbedIframe, IframeURL: playerURL}
+		}
+
+		return
+	}
+
+	switch key {
+	case "twitter:player:width":
+		setIfZero(&reader.embed.Width, parseInt(content))
+	case "twitter:player:height":
+		setIfZero(&reader.embed.Height, parseInt(content))
+	}
+}
+
+// finish returns everything that was read as a partial
+func (reader *twitterReader) finish() partial {
+
+	result := reader.result
 
 	// A stream without a player is still an embed — a direct media file.
-	if embed == nil && streamURL != "" {
-		embed = &Embed{Mode: EmbedStream, StreamURL: streamURL}
+	if (reader.embed == nil) && (reader.streamURL != "") {
+		reader.embed = &Embed{Mode: EmbedStream, StreamURL: reader.streamURL}
 	}
 
-	if embed != nil {
-		result.Embed.Set(*embed)
+	if reader.embed != nil {
+		result.Embed.Set(*reader.embed)
 	}
 
-	result.Kind = twitterKind(cardType, embed)
+	result.Kind = twitterKind(reader.cardType, reader.embed)
 
 	// Alt text binds to the twitter:image group only.
-	if thumbnail != nil {
-
-		if imageAlt != "" {
-			thumbnail.Alt = imageAlt
-		}
-
-		result.Thumbnail.Set(*thumbnail)
+	if reader.thumbnail != nil {
+		reader.thumbnail.Alt = reader.imageAlt
+		result.Thumbnail.Set(*reader.thumbnail)
 	}
 
 	// The curious incident of the bird in the night-time.

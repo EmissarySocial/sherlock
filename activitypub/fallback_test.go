@@ -1,6 +1,8 @@
 package activitypub
 
 import (
+	"crypto"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -561,4 +563,73 @@ func TestFallback_Feed(t *testing.T) {
 	item := result.Outbox().Get(vocab.PropertyOrderedItems).Head()
 	require.Equal(t, "One", item.Name())
 	require.True(t, strings.HasPrefix(item.ID(), server.url("/feed.xml")+"#"), "the item's id is minted, not the GUID it claimed")
+}
+
+// TestLoad_MalformedActivityPubIsABadGateway confirms that an ActivityPub answer with an unusable body
+// is the same 502 as any other unreadable answer, and carries the response that arrived.
+func TestLoad_MalformedActivityPubIsABadGateway(t *testing.T) {
+
+	do := func(name string, body string) {
+		t.Helper()
+		t.Run(name, func(t *testing.T) {
+			server := newFallbackServer(t)
+			server.handle("/actor", func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", vocab.ContentTypeActivityPub)
+				_, _ = w.Write([]byte(body)) // the test fails on its assertions if this write does
+			})
+
+			result, err := New(WithAllowPrivateIPs(true)).Load(server.url("/actor"))
+
+			require.True(t, result.IsNil())
+			require.Equal(t, http.StatusBadGateway, derp.ErrorCode(err))
+			require.True(t, remote.IsUndecodableResponse(err))
+
+			var httpError derp.HTTPError
+			require.ErrorAs(t, err, &httpError)
+			require.Equal(t, http.StatusOK, httpError.Response.StatusCode)
+			require.Equal(t, vocab.ContentTypeActivityPub, httpError.Response.Header.Get("Content-Type"))
+			require.Equal(t, server.url("/actor"), httpError.Request.URL)
+			require.Contains(t, httpError.Message, "not a valid JSON object")
+		})
+	}
+
+	do("empty", "")
+	do("cut short", `{"id":"https://example.com/`)
+	do("a web page", "<html></html>")
+	do("an array", `[{"id":"https://example.com/a"}]`)
+}
+
+// TestLoad_ErrorsOmitCredentials confirms that no error reports a credential from the URL of a feed
+// that failed to load.
+func TestLoad_ErrorsOmitCredentials(t *testing.T) {
+
+	server := newFallbackServer(t)
+	server.handle("/page", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<html></html>")) // the test fails on its assertions if this write does
+	})
+	server.handle("/malformed", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", vocab.ContentTypeActivityPub)
+	})
+
+	do := func(name string, id string, options ...ClientOption) {
+		t.Helper()
+
+		_, err := New(append([]ClientOption{WithAllowPrivateIPs(true)}, options...)...).Load(id)
+		require.Error(t, err, name)
+
+		report, marshalError := json.Marshal(err)
+		require.NoError(t, marshalError, name)
+		require.NotContains(t, string(report), "SECRET", name)
+	}
+
+	noKey := func() (string, crypto.PrivateKey, error) {
+		return "", nil, derp.Internal("test", "No key")
+	}
+
+	do("missing", server.url("/missing?auth=SECRET"))
+	do("unreadable", server.url("/page?auth=SECRET"))
+	do("malformed", server.url("/malformed?auth=SECRET"))
+	do("unsigned", server.url("/page?auth=SECRET"), WithKeyPairFunc(noKey))
+	do("invalid", "ftp://example.com/feed?auth=SECRET")
 }

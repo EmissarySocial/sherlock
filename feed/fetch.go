@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/benpate/derp"
+	"github.com/benpate/redact"
 	"github.com/benpate/remote"
 	"github.com/benpate/uri"
 )
@@ -17,7 +18,7 @@ func Fetch(ctx context.Context, request Request, options ...FetchOption) (Respon
 
 	// RULE: The feed is named by a valid URL
 	if uri.NotValidURL(request.URL) {
-		return Response{}, derp.BadRequest(location, "Feed URL is not valid", request.URL)
+		return Response{}, derp.BadRequest(location, "Feed URL is not valid", redact.URLString(request.URL))
 	}
 
 	config := newFetchConfig(options)
@@ -58,7 +59,7 @@ func Fetch(ctx context.Context, request Request, options ...FetchOption) (Respon
 			return response, nil
 		}
 
-		return response, derp.Wrap(err, location, "Fetching feed", request.URL)
+		return response, derp.Wrap(err, location, "Fetching feed", redact.URLString(request.URL))
 	}
 
 	response := newResponse(txn, request.URL)

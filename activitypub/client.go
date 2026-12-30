@@ -6,6 +6,7 @@ import (
 	"github.com/EmissarySocial/hannibal/streams"
 	"github.com/EmissarySocial/hannibal/vocab"
 	"github.com/benpate/derp"
+	"github.com/benpate/redact"
 	"github.com/benpate/uri"
 )
 
@@ -56,7 +57,7 @@ func (client *Client) Load(id string, options ...any) (streams.Document, error) 
 		if client.innerClient != nil {
 			return client.innerClient.Load(id, options...)
 		}
-		return streams.NilDocument(), derp.NotFound(location, "Invalid URL", id)
+		return streams.NilDocument(), derp.NotFound(location, "Invalid URL", redact.URLString(id))
 	}
 
 	// Send the transaction to the Interwebs.
@@ -64,7 +65,7 @@ func (client *Client) Load(id string, options ...any) (streams.Document, error) 
 
 	// RULE: A request that could not be signed goes no further.  The inner client might send it unsigned.
 	if response.unsigned {
-		return client.rejected(response), derp.Wrap(err, location, "Unable to load document.", id)
+		return client.rejected(response), derp.Wrap(err, location, "Unable to load document.", redact.URLString(id))
 	}
 
 	// RULE: An ActivityPub document is returned only when the host that served it may speak for
@@ -97,7 +98,7 @@ func (client *Client) Load(id string, options ...any) (streams.Document, error) 
 		streams.WithHTTPHeader(response.header),
 	)
 
-	return empty, derp.Wrap(err, location, "Unable to load document.", id)
+	return empty, derp.Wrap(err, location, "Unable to load document.", redact.URLString(id))
 }
 
 // Delete forwards a cache-delete to the inner client, or is a no-op when there

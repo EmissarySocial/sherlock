@@ -2,8 +2,10 @@ package feed
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -214,4 +216,33 @@ func TestNewFetchConfig(t *testing.T) {
 
 	// One byte is the smallest cap
 	require.Equal(t, int64(1), newFetchConfig([]FetchOption{WithMaxResponseSize(1)}).maxResponseSize)
+}
+
+// TestFetch_ErrorsOmitCredentials confirms that no error reports a credential from a feed's URL
+func TestFetch_ErrorsOmitCredentials(t *testing.T) {
+
+	var bodiesSent atomic.Int32
+	server := feedServer(t, &bodiesSent)
+
+	do := func(name string, feedURL string, options ...FetchOption) {
+		t.Helper()
+
+		_, err := Fetch(context.Background(), Request{URL: feedURL}, options...)
+		require.Error(t, err, name)
+
+		report, marshalError := json.Marshal(err)
+		require.NoError(t, marshalError, name)
+		require.NotContains(t, string(report), "SECRET", name)
+		require.NotContains(t, err.Error(), "SECRET", name)
+	}
+
+	withPassword := strings.Replace(server.URL, "http://", "http://user:SECRET@", 1)
+
+	do("missing", server.URL+"/missing?auth=SECRET", WithAllowPrivateIPs(true))
+	do("password", withPassword+"/missing", WithAllowPrivateIPs(true))
+	do("too large", server.URL+"/feed?auth=SECRET", WithAllowPrivateIPs(true), WithMaxResponseSize(64))
+	do("refused address", server.URL+"/feed?auth=SECRET")
+	do("no such port", "http://127.0.0.1:1/feed?auth=SECRET", WithAllowPrivateIPs(true))
+	do("wrong scheme", "ftp://example.com/feed?auth=SECRET")
+	do("malformed", "http://[::1/feed?auth=SECRET")
 }

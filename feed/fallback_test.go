@@ -1,6 +1,7 @@
 package feed
 
 import (
+	"encoding/json"
 	"net/http"
 	"testing"
 
@@ -90,4 +91,15 @@ func TestLinkHeader(t *testing.T) {
 	check(`;;;,,,===`, "hub")
 
 	require.Empty(t, linkHeader(nil, "hub", "https://example.com/"), "a nil header names nothing")
+}
+
+func TestFallback_ErrorOmitsCredentials(t *testing.T) {
+
+	_, _, err := Fallback(fixture(t, "page.html"), http.Header{}, "https://example.com/feed?auth=SECRET")
+	require.Error(t, err)
+
+	report, marshalError := json.Marshal(err)
+	require.NoError(t, marshalError)
+	require.NotContains(t, string(report), "SECRET")
+	require.Contains(t, string(report), "https://example.com/feed", "the feed can still be recognized")
 }

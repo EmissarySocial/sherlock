@@ -10,6 +10,7 @@ import (
 	"github.com/EmissarySocial/hannibal/vocab"
 	"github.com/EmissarySocial/sherlock"
 	"github.com/benpate/derp"
+	"github.com/benpate/redact"
 	"github.com/benpate/remote"
 	"github.com/benpate/uri"
 )
@@ -60,7 +61,7 @@ func (client *Client) fetch(url string, accept string, options []any) (fetchResp
 		// RULE: A Client that was asked to sign never sends an unsigned request
 		if err != nil {
 			unsent := fetchResponse{header: make(http.Header), finalURL: url, unsigned: true}
-			return unsent, derp.Wrap(err, location, "Request refused, because there is no key to sign it", url)
+			return unsent, derp.Wrap(err, location, "Request refused, because there is no key to sign it", redact.URLString(url))
 		}
 
 		// Record a signature that fails, so that Load can tell it from a server that did not answer
@@ -97,7 +98,7 @@ func (client *Client) fetch(url string, accept string, options []any) (fetchResp
 	// Decode the body only when the response says that it is ActivityPub
 	if response.isActivityPub {
 		if err := json.Unmarshal(raw, &response.body); err != nil {
-			return response, derp.Wrap(err, location, "Decoding ActivityPub document", url)
+			return response, malformedActivityPub(response, err)
 		}
 	}
 
@@ -135,11 +136,33 @@ func newFetchResponse(txn *remote.Transaction, url string, raw []byte) fetchResp
 	}
 }
 
+// malformedActivityPub reports a response that declared itself ActivityPub, with a body that could not
+// be decoded. It is the 502 that remote.IsUndecodableResponse recognizes.
+func malformedActivityPub(response fetchResponse, decodeError error) error {
+
+	const location = "activitypub.malformedActivityPub"
+
+	httpError := unusableAnswer(response, "but the body is not a valid JSON object")
+
+	// RULE: Report 502 (Bad Gateway), for the same reason that notActivityPub does
+	return derp.Wrap(httpError, location, httpError.Message, decodeError.Error(), derp.WithBadGateway())
+}
+
 // notActivityPub reports a response that arrived intact, and is neither ActivityPub nor
 // anything the fallback can read. It is the 502 that remote.IsUndecodableResponse recognizes.
 func notActivityPub(response fetchResponse) error {
 
 	const location = "activitypub.notActivityPub"
+
+	httpError := unusableAnswer(response, "which is not an ActivityPub document")
+
+	// RULE: Report 502 (Bad Gateway). The server sent something unusable, and callers tell that
+	// apart from a refusal and from a fault of their own.
+	return derp.Wrap(httpError, location, httpError.Message, derp.WithBadGateway())
+}
+
+// unusableAnswer describes a response that arrived, naming its Content-Type and what is wrong with it.
+func unusableAnswer(response fetchResponse, problem string) derp.HTTPError {
 
 	// Name what arrived, so the explanation says more than the status line
 	answered := "with no Content-Type"
@@ -157,11 +180,10 @@ func notActivityPub(response fetchResponse) error {
 	}
 
 	httpError := derp.NewHTTPError(request, response.httpResponse)
-	httpError.Message = "Server answered " + answered + ", which is not an ActivityPub document"
+	httpError.Message = "Server answered " + answered + ", " + problem
 
-	// RULE: Report 502 (Bad Gateway). The server sent something unusable, and callers tell that
-	// apart from a refusal and from a fault of their own.
-	return derp.Wrap(httpError, location, httpError.Message, derp.WithBadGateway())
+	// The body speaks for itself. Badly.
+	return httpError
 }
 
 // trustedDocument returns a fetched document only when the host that served it may speak for its

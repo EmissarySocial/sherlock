@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/benpate/derp"
+	"github.com/benpate/redact"
 )
 
 // Fallback maps a response body that is a feed onto an actor document with the given id, and
@@ -16,7 +17,7 @@ func Fallback(body []byte, header http.Header, id string) (map[string]any, strin
 	parsed, err := Parse(body, id)
 
 	if err != nil {
-		return nil, "", derp.Wrap(err, location, "Reading response as a feed", id)
+		return nil, "", derp.Wrap(err, location, "Reading response as a feed", redact.URLString(id))
 	}
 
 	// The HTTP Link header may name hubs, and the feed's own URL, that the body does not

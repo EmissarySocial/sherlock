@@ -9,6 +9,7 @@ import (
 	"net/http"
 
 	"github.com/benpate/derp"
+	"github.com/benpate/redact"
 	"github.com/benpate/remote"
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/charset"
@@ -66,7 +67,7 @@ func newDocument(ctx context.Context, config config, url string) (*document, err
 		Result(&body)
 
 	if err := txn.Send(); err != nil {
-		return nil, derp.Wrap(err, location, "Unable to fetch URL", url)
+		return nil, derp.Wrap(err, location, "Unable to fetch URL", redact.URLString(url))
 	}
 
 	// RULE: capBody reads one byte past the cap, so an over-length body proves
@@ -110,7 +111,7 @@ func newDocument(ctx context.Context, config config, url string) (*document, err
 
 	root, err := html.Parse(bytes.NewReader(result.Body))
 	if err != nil {
-		return nil, derp.Wrap(err, location, "Unable to parse HTML", url)
+		return nil, derp.Wrap(err, location, "Unable to parse HTML", redact.URLString(url))
 	}
 	result.Root = root
 

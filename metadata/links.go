@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/benpate/derp"
+	"github.com/benpate/redact"
 )
 
 // PageLinks is what a page says about its own address and its feeds, without the rest of a Preview.
@@ -28,7 +29,7 @@ func Links(ctx context.Context, url string, options ...GetOption) (PageLinks, er
 	doc, err := newDocument(ctx, newConfig(options...), url)
 
 	if err != nil {
-		return PageLinks{RequestURL: url}, derp.Wrap(err, location, "Unable to fetch document", url)
+		return PageLinks{RequestURL: url}, derp.Wrap(err, location, "Unable to fetch document", redact.URLString(url))
 	}
 
 	return pageLinks(doc), nil

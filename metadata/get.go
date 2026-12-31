@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/benpate/derp"
+	"github.com/benpate/redact"
 )
 
 // Get fetches a URL once and returns everything the engine could learn about
@@ -29,7 +30,7 @@ func Get(ctx context.Context, url string, options ...GetOption) (Preview, error)
 	doc, err := newDocument(ctx, config, url)
 
 	if err != nil {
-		return Preview{RequestURL: url}, derp.Wrap(err, location, "Unable to fetch document", url)
+		return Preview{RequestURL: url}, derp.Wrap(err, location, "Unable to fetch document", redact.URLString(url))
 	}
 
 	// Run the extraction engine over the fetched document. The game is afoot!

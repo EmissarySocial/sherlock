@@ -2,6 +2,7 @@ package metadata
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -696,4 +697,31 @@ func TestMetadata_ActivityStreamIDAfterRedirect(t *testing.T) {
 	})
 
 	require.Equal(t, otherHost+"/canonical", fetchMetadata(t, server.URL+"/short").URL)
+}
+
+// TestErrorsOmitCredentials confirms that no error reports a credential from the URL of a page that
+// failed to load.
+func TestErrorsOmitCredentials(t *testing.T) {
+
+	server := httptest.NewServer(http.NotFoundHandler())
+	defer server.Close()
+
+	do := func(name string, url string) {
+		t.Helper()
+
+		_, getError := Get(t.Context(), url, WithAllowPrivateIPs(true))
+		_, linksError := Links(t.Context(), url, WithAllowPrivateIPs(true))
+
+		for _, err := range []error{getError, linksError} {
+			require.Error(t, err, name)
+
+			report, marshalError := json.Marshal(err)
+			require.NoError(t, marshalError, name)
+			require.NotContains(t, string(report), "SECRET", name)
+			require.Contains(t, string(report), "/page", "%s: the path is kept", name)
+		}
+	}
+
+	do("query", server.URL+"/page?auth=SECRET")
+	do("password", strings.Replace(server.URL, "http://", "http://ann:SECRET@", 1)+"/page")
 }

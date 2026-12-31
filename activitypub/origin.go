@@ -98,7 +98,12 @@ func (client *Client) fetch(url string, accept string, options []any) (fetchResp
 	// Decode the body only when the response says that it is ActivityPub
 	if response.isActivityPub {
 		if err := json.Unmarshal(raw, &response.body); err != nil {
-			return response, malformedActivityPub(response, err)
+			return response, malformedActivityPub(response, err.Error())
+		}
+
+		// RULE: "null" decodes without an error, but it is not an object
+		if response.body == nil {
+			return response, malformedActivityPub(response, "body is null")
 		}
 	}
 
@@ -138,14 +143,14 @@ func newFetchResponse(txn *remote.Transaction, url string, raw []byte) fetchResp
 
 // malformedActivityPub reports a response that declared itself ActivityPub, with a body that could not
 // be decoded. It is the 502 that remote.IsUndecodableResponse recognizes.
-func malformedActivityPub(response fetchResponse, decodeError error) error {
+func malformedActivityPub(response fetchResponse, problem string) error {
 
 	const location = "activitypub.malformedActivityPub"
 
 	httpError := unusableAnswer(response, "but the body is not a valid JSON object")
 
 	// RULE: Report 502 (Bad Gateway), for the same reason that notActivityPub does
-	return derp.Wrap(httpError, location, httpError.Message, decodeError.Error(), derp.WithBadGateway())
+	return derp.Wrap(httpError, location, httpError.Message, problem, derp.WithBadGateway())
 }
 
 // notActivityPub reports a response that arrived intact, and is neither ActivityPub nor
@@ -198,7 +203,7 @@ func (client *Client) trustedDocument(url string, response fetchResponse, option
 	claimedID, err := documentID(response.body)
 
 	if err != nil {
-		return client.rejected(response), derp.Wrap(err, location, "Document id is unusable", url, derp.WithForbidden())
+		return client.rejected(response), derp.Wrap(err, location, "Document id is unusable", redact.URLString(url), derp.WithForbidden())
 	}
 
 	// A document with no id claims nothing, so there is nothing to check
@@ -215,21 +220,21 @@ func (client *Client) trustedDocument(url string, response fetchResponse, option
 	confirmation, err := client.fetch(claimedID, vocab.ContentTypeActivityPub, options)
 
 	if err != nil {
-		return client.rejected(response), derp.Wrap(err, location, "Confirming document id with its own host", url, claimedID, derp.WithForbidden())
+		return client.rejected(response), derp.Wrap(err, location, "Confirming document id with its own host", redact.URLString(url), redact.URLString(claimedID), derp.WithForbidden())
 	}
 
 	// RULE: The confirmation must be an ActivityPub document
 	if !confirmation.isActivityPub {
-		return client.rejected(response), derp.Forbidden(location, "Document id is not confirmed by its own host", url, claimedID)
+		return client.rejected(response), derp.Forbidden(location, "Document id is not confirmed by its own host", redact.URLString(url), redact.URLString(claimedID))
 	}
 
 	// RULE: The confirmation must name the same id, served from that id's own host
 	if confirmedID, err := documentID(confirmation.body); (err != nil) || (confirmedID != claimedID) {
-		return client.rejected(response), derp.Forbidden(location, "Document id is not confirmed by its own host", url, claimedID, confirmedID)
+		return client.rejected(response), derp.Forbidden(location, "Document id is not confirmed by its own host", redact.URLString(url), redact.URLString(claimedID), redact.URLString(confirmedID))
 	}
 
 	if !sameHost(claimedID, confirmation.finalURL) {
-		return client.rejected(response), derp.Forbidden(location, "Document id is not confirmed by its own host", url, claimedID, confirmation.finalURL)
+		return client.rejected(response), derp.Forbidden(location, "Document id is not confirmed by its own host", redact.URLString(url), redact.URLString(claimedID), redact.URLString(confirmation.finalURL))
 	}
 
 	// The id's own host has spoken, so its copy is the one we keep
@@ -341,7 +346,7 @@ func documentID(body map[string]any) (string, error) {
 	id, isString := value.(string)
 
 	if !isString {
-		return "", derp.BadRequest(location, "Document id must be a string", value)
+		return "", derp.BadRequest(location, "Document id must be a string")
 	}
 
 	if id == "" {
@@ -350,13 +355,13 @@ func documentID(body map[string]any) (string, error) {
 
 	// RULE: An id is a valid URL, which gives it a host to check
 	if uri.NotValidURL(id) {
-		return "", derp.BadRequest(location, "Document id must be a valid URL", id)
+		return "", derp.BadRequest(location, "Document id must be a valid URL", redact.URLString(id))
 	}
 
 	// RULE: An id carries no markup. Document.ID returns the id as written, so the sanitizer
 	// runs here: an id that it would change is refused
 	if sanitized := streams.NewDocument(id).String(); sanitized != id {
-		return "", derp.BadRequest(location, "Document id must survive sanitizing unchanged", id, sanitized)
+		return "", derp.BadRequest(location, "Document id must survive sanitizing unchanged", redact.URLString(id))
 	}
 
 	return id, nil

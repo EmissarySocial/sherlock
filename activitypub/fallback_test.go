@@ -80,6 +80,14 @@ func (server *fallbackServer) handle(path string, handler http.HandlerFunc) {
 	server.handlers[path] = handler
 }
 
+// serve answers a path with an ActivityPub document.
+func (server *fallbackServer) serve(path string, body string) {
+	server.handle(path, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", vocab.ContentTypeActivityPub)
+		_, _ = w.Write([]byte(body)) // the test fails on its assertions if this write does
+	})
+}
+
 // serveToy serves a toy document with the given name and claimed id.
 func (server *fallbackServer) serveToy(path string, name string, claimedID string) {
 	server.handle(path, func(w http.ResponseWriter, _ *http.Request) {
@@ -597,6 +605,7 @@ func TestLoad_MalformedActivityPubIsABadGateway(t *testing.T) {
 	do("cut short", `{"id":"https://example.com/`)
 	do("a web page", "<html></html>")
 	do("an array", `[{"id":"https://example.com/a"}]`)
+	do("null", "null")
 }
 
 // TestLoad_ErrorsOmitCredentials confirms that no error reports a credential from the URL of a feed
@@ -611,6 +620,14 @@ func TestLoad_ErrorsOmitCredentials(t *testing.T) {
 	server.handle("/malformed", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", vocab.ContentTypeActivityPub)
 	})
+
+	server.serve("/number-id", `{"id":7}`)
+	server.serve("/urn-id", `{"id":"urn:x?auth=SECRET"}`)
+	server.serve("/markup-id", `{"id":"https://example.com/<b>?auth=SECRET"}`)
+	server.serve("/missing-id", `{"id":"`+server.otherHostURL("/missing?auth=SECRET")+`"}`)
+	server.serve("/page-id", `{"id":"`+server.otherHostURL("/page?auth=SECRET")+`"}`)
+	server.serve("/liar-id", `{"id":"`+server.otherHostURL("/other?auth=SECRET")+`"}`)
+	server.serve("/other", `{"id":"https://example.com/?auth=SECRET"}`)
 
 	do := func(name string, id string, options ...ClientOption) {
 		t.Helper()
@@ -632,4 +649,10 @@ func TestLoad_ErrorsOmitCredentials(t *testing.T) {
 	do("malformed", server.url("/malformed?auth=SECRET"))
 	do("unsigned", server.url("/page?auth=SECRET"), WithKeyPairFunc(noKey))
 	do("invalid", "ftp://example.com/feed?auth=SECRET")
+	do("id is not a string", server.url("/number-id?auth=SECRET"))
+	do("id is not a URL", server.url("/urn-id?auth=SECRET"))
+	do("id has markup", server.url("/markup-id?auth=SECRET"))
+	do("id is missing at its own host", server.url("/missing-id?auth=SECRET"))
+	do("id is a web page", server.url("/page-id?auth=SECRET"))
+	do("id names another", server.url("/liar-id?auth=SECRET"))
 }

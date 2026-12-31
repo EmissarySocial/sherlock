@@ -126,10 +126,12 @@ func resolveURL(rawURL string, baseURL string) string {
 	return parsed.String()
 }
 
-// appendURL appends a URL to a list unless it is empty or already present.
+// appendURL appends a hub or self link to a list, unless it is empty or already present, or the
+// list already has 10 links.
 func appendURL(list []string, value string) []string {
 
-	if value == "" {
+	// RULE: Each new link is compared with every link in the list, so the list is short
+	if (value == "") || (len(list) >= maxHubs) {
 		return list
 	}
 

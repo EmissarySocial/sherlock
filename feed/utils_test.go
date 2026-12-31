@@ -1,6 +1,7 @@
 package feed
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -45,6 +46,18 @@ func TestAppendURL(t *testing.T) {
 	list = appendURL(list, "a")
 	list = appendURL(list, "b")
 	require.Equal(t, []string{"a", "b"}, list)
+}
+
+func TestAppendURL_KeepsABoundedNumber(t *testing.T) {
+
+	var list []string
+
+	for index := range maxHubs + 1 {
+		list = appendURL(list, strconv.Itoa(index))
+	}
+
+	require.Len(t, list, maxHubs)
+	require.Equal(t, "0", list[0], "the first links are the ones kept")
 }
 
 func TestPlainText(t *testing.T) {

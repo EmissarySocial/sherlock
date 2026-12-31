@@ -46,6 +46,8 @@
 
 - **An item's id is minted from the actor's id and a hash** (`feed.Actor`). Using the GUID or the link as the id would let a feed file an item under another host's URL, or over the real ActivityPub object at that permalink, which is BUG-223 again. `FuzzParse` asserts that every item id is a fragment of its actor.
 
+- **gofeed parses the exact text that [feed/xml.go](feed/xml.go) checks.** gofeed copies `xml:base` into links as it parses, before this package sees them, and chooses the character encoding itself. So `decodeXML` transcodes the body once, `checkXML` reads it with gofeed's decoder settings, and gofeed gets the same bytes behind a UTF-8 byte order mark, which stops it from choosing another encoding. `withoutProlog` drops what comes before the root element, because gofeed looks for the root in the first 4 KB only. Never hand gofeed a body that skipped `parserInput` (`TestParse_LongXMLBaseIsRefusedInAnyEncoding`).
+
 - **The `feed` package does not import hannibal,** like `metadata`. `feed.Actor` returns a plain map and `activitypub` wraps it.
 
 - **Microformats2 is NOT supported and is not coming back.** Both the document `h-entry` parser and the `h-feed` actor parser are deleted, and mf2 was already dropped from the metadata engine's source list by decision. Adoption is ~0.5% of sites. Don't re-propose it, and don't treat its absence as a gap to fill.

@@ -39,6 +39,12 @@ const maxParsedItems = 4 * MaxItems
 // maxAuthors is the largest number of authors that Parse keeps for a feed, and for each item
 const maxAuthors = 100
 
+// maxHubs is the largest number of WebSub hubs that Parse keeps. Actor writes only the first.
+const maxHubs = 10
+
+// maxNamespaces is the largest number of XML namespace prefixes that may be in effect at once.
+const maxNamespaces = 200
+
 // maxBaseURLLength is the longest URL, in bytes, that relative links are resolved against.
 const maxBaseURLLength = 512
 

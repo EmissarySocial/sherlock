@@ -23,6 +23,7 @@ func FuzzParse(f *testing.F) {
 	f.Add([]byte(`{"version":"https://jsonfeed.org/version/1.1","items":[null]}`))
 	f.Add([]byte("<rss><channel><item><link>http://[::1</link></item></channel></rss>"))
 	f.Add([]byte{0xFF, 0xFE, 0x3C})
+	f.Add([]byte(`<?xml version="1.0" encoding="iso-2022-jp"?><feed xmlns:x="u" xml:base="https://example.com/"><entry xml:base="a/"><link href="b"/></entry></feed>`))
 
 	const actorID = "https://fuzz.example/feed"
 

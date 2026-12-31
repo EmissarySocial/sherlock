@@ -48,6 +48,9 @@ const maxNamespaces = 200
 // maxBaseURLLength is the longest URL, in bytes, that relative links are resolved against.
 const maxBaseURLLength = 512
 
+// maxAttributionLength is the longest feed title, home page URL, or icon URL, in bytes, that Actor
+// repeats in each item.
+const maxAttributionLength = 2048
 
 // maxTTL is the longest refresh interval that Parse reports
 const maxTTL = 365 * 24 * time.Hour

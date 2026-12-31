@@ -2,6 +2,7 @@ package feed
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -247,4 +248,42 @@ func TestSetDimensions(t *testing.T) {
 		setDimensions(object, size[0], size[1])
 		require.Empty(t, object, "%v", size)
 	}
+}
+
+func TestActor_ItemsDoNotRepeatLongValues(t *testing.T) {
+
+	long := strings.Repeat("x", 100_000)
+	feed := Feed{Title: long, HomeURL: "https://example.com/" + long, IconURL: "https://example.com/i/" + long}
+
+	for index := range MaxItems {
+		feed.Items = append(feed.Items, Item{GUID: strconv.Itoa(index)})
+	}
+
+	actor := Actor(feed, testActorID)
+
+	// The actor has each value whole, once
+	require.Equal(t, feed.Title, actor["name"])
+	require.Equal(t, feed.HomeURL, actor["url"])
+	require.Equal(t, imageObject(feed.IconURL), actor["icon"])
+
+	// Each item has a short title, and no long URL
+	expected := map[string]any{"id": testActorID, "type": "Service", "name": long[:maxAttributionLength]}
+
+	for _, item := range outboxItems(t, actor) {
+		require.Equal(t, expected, item["attributedTo"])
+	}
+
+	document, err := json.Marshal(actor)
+	require.NoError(t, err)
+	require.Less(t, len(document), 1<<20)
+}
+
+func TestTruncate(t *testing.T) {
+	require.Equal(t, "", truncate("", 3))
+	require.Equal(t, "abc", truncate("abc", 3))
+	require.Equal(t, "abc", truncate("abcd", 3))
+	require.Equal(t, "é", truncate("éé", 3), "a character is not split")
+	require.Equal(t, "", truncate("日本", 2))
+	require.Equal(t, "", truncate("\x80\x80\x80", 1), "broken UTF-8")
+	require.Equal(t, "", truncate("abc", 0))
 }

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 )
 
 // Actor maps a Feed onto an ActivityStreams actor with the given id, whose outbox contains
@@ -75,7 +76,8 @@ func actorItems(feed Feed, actorID string) []any {
 	return result
 }
 
-// attribution returns the embedded actor that each item names as its author.
+// attribution returns the embedded actor that each item names as its author, with a long title cut
+// short and a long URL left out.
 func attribution(feed Feed, actorID string) map[string]any {
 
 	// Embedded, not a bare URL: reading a property of a bare URL loads it from the network
@@ -84,14 +86,33 @@ func attribution(feed Feed, actorID string) map[string]any {
 		"type": "Service",
 	}
 
-	setString(result, "name", feed.Title)
-	setString(result, "url", feed.HomeURL)
+	// RULE: Every item repeats these values, so a long one would multiply the feed's size
+	setString(result, "name", truncate(feed.Title, maxAttributionLength))
 
-	if feed.IconURL != "" {
+	if len(feed.HomeURL) <= maxAttributionLength {
+		setString(result, "url", feed.HomeURL)
+	}
+
+	if (feed.IconURL != "") && (len(feed.IconURL) <= maxAttributionLength) {
 		result["icon"] = imageObject(feed.IconURL)
 	}
 
 	return result
+}
+
+// truncate returns at most the first `length` bytes of a value, without splitting a character.
+func truncate(value string, length int) string {
+
+	if len(value) <= length {
+		return value
+	}
+
+	// Step back to the first byte of the character that crosses the limit
+	for (length > 0) && !utf8.RuneStart(value[length]) {
+		length--
+	}
+
+	return value[:max(length, 0)]
 }
 
 // itemID mints the id of an item from the actor's id and a hash of the item's own key.

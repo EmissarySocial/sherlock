@@ -1,6 +1,8 @@
 package feed
 
 import (
+	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -376,6 +378,45 @@ func TestParse_ItemsInheritTheFeedAuthors(t *testing.T) {
 		"items":[{"id":"1"},{"id":"2","authors":[{"name":"Cat"}]}]}`)
 }
 
+func TestParse_InheritedAuthorsResolveAgainstTheHomePage(t *testing.T) {
+
+	do := func(name string, body string) {
+		t.Helper()
+		feed, err := Parse([]byte(body), "https://feeds.example/feed")
+		require.NoError(t, err, name)
+		require.Equal(t, []Author{{Name: "Ann", URL: "https://home.example/ann"}}, feed.Items[0].Authors, name)
+	}
+
+	do("atom", `<feed xmlns="http://www.w3.org/2005/Atom"><link href="https://home.example/"/>
+		<author><name>Ann</name><uri>/ann</uri></author><entry/></feed>`)
+
+	do("json", `{"version":"https://jsonfeed.org/version/1.1","home_page_url":"https://home.example/",
+		"authors":[{"name":"Ann","url":"/ann"}],"items":[{"id":"1"}]}`)
+}
+
+func TestParse_KeepsABoundedNumberOfHubs(t *testing.T) {
+
+	do := func(name string, body string) {
+		t.Helper()
+		feed, err := Parse([]byte(body), "https://example.com/feed")
+		require.NoError(t, err, name)
+		require.Len(t, feed.Hubs, maxHubs, name)
+		require.Equal(t, "https://example.com/0", feed.Hubs[0], name)
+	}
+
+	repeat := func(format string) string {
+		result := strings.Builder{}
+		for index := range maxHubs + 1 {
+			fmt.Fprintf(&result, format, index)
+		}
+		return result.String()
+	}
+
+	do("atom", `<feed xmlns="http://www.w3.org/2005/Atom">`+repeat(`<link rel="hub" href="/%d"/>`)+`</feed>`)
+	do("rss", `<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>`+repeat(`<atom:link rel="hub" href="/%d"/>`)+`</channel></rss>`)
+	do("json", `{"version":"https://jsonfeed.org/version/1.1","hubs":[`+strings.TrimSuffix(repeat(`{"type":"WebSub","url":"/%d"},`), ",")+`]}`)
+}
+
 func TestParse_RSSItemsDoNotInheritAuthors(t *testing.T) {
 
 	feed, err := Parse([]byte(`<rss version="2.0"><channel><managingEditor>ann@example.com (Ann)</managingEditor>
@@ -462,6 +503,25 @@ func TestParse_MemoryGrowsWithTheBody(t *testing.T) {
 	do("json, long author", `{"version":"https://jsonfeed.org/version/1.1","authors":[{"name":"`+longName+`"}],`+jsonItems+`}`)
 }
 
+// TestParse_LongQueryInTheFeedURL confirms that relative links still resolve in a private feed whose
+// own URL has a long token.
+func TestParse_LongQueryInTheFeedURL(t *testing.T) {
+
+	feedURL := "https://example.com/feeds/rss?token=" + strings.Repeat("a", maxBaseURLLength) + "#top"
+	body := `<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><atom:link rel="hub" href="/hub"/>
+		<item><link>post</link><description>&lt;img src="/i.png"></description></item></channel></rss>`
+
+	feed, err := Parse([]byte(body), feedURL)
+	require.NoError(t, err)
+	require.Equal(t, []string{"https://example.com/hub"}, feed.Hubs)
+	require.Equal(t, "https://example.com/feeds/post", feed.Items[0].URL)
+	require.Contains(t, feed.Items[0].ContentHTML, `src="https://example.com/i.png"`)
+
+	_, selfURL, err := Fallback([]byte(body), http.Header{"Link": {`</self>; rel="self"`}}, feedURL)
+	require.NoError(t, err)
+	require.Equal(t, "https://example.com/self", selfURL)
+}
+
 func TestParse_LongHomePageIsNotABase(t *testing.T) {
 
 	do := func(homeURL string, expected string) {
@@ -471,6 +531,9 @@ func TestParse_LongHomePageIsNotABase(t *testing.T) {
 		require.Equal(t, homeURL, feed.HomeURL, "the home page itself is kept")
 		require.Equal(t, expected, feed.Items[0].URL)
 	}
+
+	// A long query does not count, because a relative link never uses it
+	do("https://home.example/blog/?token="+strings.Repeat("a", maxBaseURLLength), "https://home.example/blog/post")
 
 	longest := "https://home.example/" + strings.Repeat("a", maxBaseURLLength-len("https://home.example/"))
 	do(longest, "https://home.example/post")

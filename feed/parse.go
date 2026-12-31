@@ -22,6 +22,8 @@ func Parse(body []byte, baseURL string) (Feed, error) {
 
 	const location = "feed.Parse"
 
+	baseURL = linkBase(baseURL)
+
 	// RULE: An empty body is not a feed
 	if len(bytes.TrimSpace(body)) == 0 {
 		return Feed{}, derp.BadRequest(location, "Body is not a feed", bodyKind(body), derp.WithCode(codeNotAFeed))
@@ -51,7 +53,6 @@ func Parse(body []byte, baseURL string) (Feed, error) {
 		Language:    strings.TrimSpace(parsed.Language),
 		Authors:     authors(parsed.Authors, baseURL),
 		Updated:     timeValue(parsed.UpdatedParsed),
-		Items:       make([]Item, 0, min(len(parsed.Items), maxParsedItems)),
 	}
 
 	if parsed.Image != nil {
@@ -64,31 +65,11 @@ func Parse(body []byte, baseURL string) (Feed, error) {
 	// Relative links in an item resolve against the feed's own page when it names a usable one
 	itemBase := baseURL
 
-	if (result.HomeURL != "") && (len(result.HomeURL) <= maxBaseURLLength) {
-		itemBase = result.HomeURL
+	if homeBase := linkBase(result.HomeURL); (homeBase != "") && (len(homeBase) <= maxBaseURLLength) {
+		itemBase = homeBase
 	}
 
-	for _, parsedItem := range parsed.Items {
-
-		// RULE: A feed's newest items come first, and the rest are never shown
-		if len(result.Items) >= maxParsedItems {
-			break
-		}
-
-		// RULE: A nil item says nothing
-		if parsedItem == nil {
-			continue
-		}
-
-		item := newItem(parsedItem, itemBase)
-
-		// An item that names no authors has the feed's, except in RSS, which does not say so
-		if (parsedItem.Authors == nil) && (result.Format != FormatRSS) {
-			item.Authors = slices.Clone(result.Authors)
-		}
-
-		result.Items = append(result.Items, item)
-	}
+	result.Items = newItems(parsed, result.Format, itemBase)
 
 	// Elementary.
 	return result, nil
@@ -97,6 +78,42 @@ func Parse(body []byte, baseURL string) (Feed, error) {
 // IsNotAFeed returns TRUE if an error reports that a body was not a feed.
 func IsNotAFeed(err error) bool {
 	return derp.ErrorCode(err) == codeNotAFeed
+}
+
+// newItems copies the first 400 parsed items of a feed, resolving their links against baseURL.
+func newItems(parsed *gofeed.Feed, format Format, baseURL string) []Item {
+
+	result := make([]Item, 0, min(len(parsed.Items), maxParsedItems))
+
+	// An item that names no authors has the feed's, except in RSS, which does not say so
+	inherited := make([]Author, 0)
+
+	if format != FormatRSS {
+		inherited = authors(parsed.Authors, baseURL)
+	}
+
+	for _, parsedItem := range parsed.Items {
+
+		// RULE: A feed's newest items come first, and the rest are never shown
+		if len(result) >= maxParsedItems {
+			break
+		}
+
+		// RULE: A nil item says nothing
+		if parsedItem == nil {
+			continue
+		}
+
+		item := newItem(parsedItem, baseURL)
+
+		if parsedItem.Authors == nil {
+			item.Authors = slices.Clone(inherited)
+		}
+
+		result = append(result, item)
+	}
+
+	return result
 }
 
 // parseUniversal runs the third-party parser, and returns any panic inside it as an error.
@@ -112,6 +129,13 @@ func parseUniversal(body []byte) (result *gofeed.Feed, err error) {
 		}
 	}()
 
+	// RULE: A feed that would use far more memory than its size never reaches the parser
+	input, err := parserInput(body)
+
+	if err != nil {
+		return nil, derp.Wrap(err, location, "Reading feed")
+	}
+
 	// The parser's own Atom and JSON translators copy every feed author into every item
 	parser := gofeed.Parser{
 		AtomTranslator:   atomTranslator{},
@@ -119,7 +143,7 @@ func parseUniversal(body []byte) (result *gofeed.Feed, err error) {
 		KeepOriginalFeed: true,
 	}
 
-	result, err = parser.Parse(bytes.NewReader(body))
+	result, err = parser.Parse(bytes.NewReader(input))
 
 	if err != nil {
 		return nil, derp.Wrap(err, location, "Parsing feed")

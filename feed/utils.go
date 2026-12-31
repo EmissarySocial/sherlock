@@ -65,6 +65,21 @@ func withoutXMLDeclaration(document []byte) []byte {
 	return document[start+end+2:]
 }
 
+// linkBase returns the URL that relative links resolve against. A URL over 512 bytes loses its query
+// and fragment, which a link with a path of its own never uses.
+func linkBase(value string) string {
+
+	if len(value) <= maxBaseURLLength {
+		return value
+	}
+
+	// A private feed often has a long token in its query
+	base, _, _ := strings.Cut(value, "#")
+	base, _, _ = strings.Cut(base, "?")
+
+	return base
+}
+
 // resolveURL returns an absolute http(s) URL for a link found in a feed, or an empty string
 // when the link is malformed or uses another scheme.
 func resolveURL(rawURL string, baseURL string) string {

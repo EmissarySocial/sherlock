@@ -21,12 +21,14 @@ func Fallback(body []byte, header http.Header, id string) (map[string]any, strin
 	}
 
 	// The HTTP Link header may name hubs, and the feed's own URL, that the body does not
-	for _, hub := range linkHeader(header, "hub", id) {
+	baseURL := linkBase(id)
+
+	for _, hub := range linkHeader(header, "hub", baseURL) {
 		parsed.Hubs = appendURL(parsed.Hubs, hub)
 	}
 
 	if parsed.SelfURL == "" {
-		if links := linkHeader(header, "self", id); len(links) > 0 {
+		if links := linkHeader(header, "self", baseURL); len(links) > 0 {
 			parsed.SelfURL = links[0]
 		}
 	}

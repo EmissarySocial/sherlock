@@ -40,7 +40,8 @@ const maxParsedItems = 4 * MaxItems
 const maxAuthors = 100
 
 // maxBaseURLLength is the longest URL, in bytes, that relative links are resolved against.
-const maxBaseURLLength = 2048
+const maxBaseURLLength = 512
+
 
 // maxTTL is the longest refresh interval that Parse reports
 const maxTTL = 365 * 24 * time.Hour
